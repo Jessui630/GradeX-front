@@ -379,9 +379,11 @@ export function formatSummary(result) {
   return `LCOV válido: ${files} archivos, ${coveredLines}/${lines} líneas cubiertas, ${coveredBranches}/${branches} ramas cubiertas.`
 }
 
+const DEFAULT_IO = { log: console.log, error: console.error }
+
 export async function main(
   argv = process.argv.slice(2),
-  io = { log: console.log, error: console.error },
+  io = DEFAULT_IO,
 ) {
   let options
   try {

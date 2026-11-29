@@ -6,7 +6,7 @@ set -euo pipefail
 expected_ref="refs/heads/main"
 candidate_sha="${PUBLICATION_SHA:-${GITHUB_SHA:-}}"
 
-if [ "${GITHUB_REF:-}" != "$expected_ref" ]; then
+if [[ "${GITHUB_REF:-}" != "$expected_ref" ]]; then
   echo "::error::Publicación rechazada: GITHUB_REF='${GITHUB_REF:-}' no es '$expected_ref'." >&2
   exit 1
 fi

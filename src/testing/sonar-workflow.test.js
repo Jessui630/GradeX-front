@@ -96,6 +96,12 @@ describe('contrato del workflow manual de Sonar', () => {
       '--require scripts/verify-production-build.mjs',
     )
     expect(workflow).toContain('--require-prefix src/')
+    expect(workflow).toContain(
+      "grep -Fq 'sonar.coverage.exclusions=' sonar-project.properties",
+    )
+    expect(workflow).toContain(
+      "if grep -Eq '^sonar\\.(sources|tests|test\\.inclusions)='",
+    )
   })
 
   it('mantiene el alcance, la importación LCOV y la espera del Quality Gate', async () => {
@@ -109,6 +115,9 @@ describe('contrato del workflow manual de Sonar', () => {
     expect(properties).not.toContain('sonar.qualitygate.wait=false')
     expect(properties).toContain('sonar.projectKey=Jessui630_GradeX-front')
     expect(properties).toContain('sonar.organization=jessui630')
-    expect(properties).toContain('sonar.sources=src,server.mjs,scripts')
+    expect(properties).not.toMatch(/^sonar\.sources=/m)
+    expect(properties).not.toMatch(/^sonar\.tests=/m)
+    expect(properties).not.toMatch(/^sonar\.test\.inclusions=/m)
+    expect(properties).toContain('sonar.coverage.exclusions=')
   })
 })

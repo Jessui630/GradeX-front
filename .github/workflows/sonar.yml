@@ -89,7 +89,11 @@ jobs:
           grep -Fxq 'sonar.javascript.lcov.reportPaths=coverage/lcov.info' sonar-project.properties
           grep -Fxq 'sonar.qualitygate.wait=true' sonar-project.properties
           grep -Fxq 'sonar.qualitygate.timeout=300' sonar-project.properties
-          grep -Fxq 'sonar.sources=src,server.mjs,scripts' sonar-project.properties
+          grep -Fq 'sonar.coverage.exclusions=' sonar-project.properties
+          if grep -Eq '^sonar\.(sources|tests|test\.inclusions)=' sonar-project.properties; then
+            echo "::error::SonarQube Cloud ignora sonar.sources, sonar.tests y sonar.test.inclusions; configura el alcance solo con propiedades soportadas."
+            exit 1
+          fi
 
       - name: Authenticate to SonarQube Cloud with OIDC
         id: sonar-auth
