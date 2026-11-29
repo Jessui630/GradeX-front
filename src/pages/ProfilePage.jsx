@@ -95,7 +95,7 @@ export function ProfilePage() {
         // El servidor ya revocó la sesión; la sesión local se limpia igualmente.
       }
       window.sessionStorage.setItem('gradex-contrasena-actualizada', '1')
-      navigate('/login', { replace: true })
+      await navigate('/login', { replace: true })
     } catch (fallo) {
       const campos = erroresDeCampo(fallo)
       setErrores(campos)
