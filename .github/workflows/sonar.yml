@@ -1,8 +1,7 @@
 name: SonarCloud analysis (manual activation)
 
-# Flujo manual y desactivado por defecto. No se ejecuta en push ni en pull_request
-# para conservar el análisis automático y el Quality Gate actuales hasta que un
-# administrador de SonarCloud desactive Automatic Analysis. La autenticación es
+# Flujo manual. No se ejecuta en push ni en pull_request: el análisis remoto solo
+# se autoriza desde develop con confirmación explícita. La autenticación es
 # secretless: SonarSource/sonarqube-auth-action intercambia el token OIDC de GitHub
 # por una credencial temporal; no se almacena SONAR_TOKEN.
 on:
@@ -19,20 +18,35 @@ permissions:
 
 jobs:
   guard:
-    name: Require develop
+    name: Validate manual invocation
     runs-on: ubuntu-latest
     steps:
-      - name: Reject analysis outside develop
-        if: github.ref != 'refs/heads/develop' || github.event_name != 'workflow_dispatch'
+      - name: Require develop and explicit Automatic Analysis confirmation
+        env:
+          WORKFLOW_REF: ${{ github.ref }}
+          WORKFLOW_EVENT: ${{ github.event_name }}
+          AUTOMATIC_ANALYSIS_DISABLED: ${{ inputs.automatic_analysis_disabled }}
         run: |
-          echo "::error::El análisis secretless solo se autoriza desde develop mediante workflow_dispatch."
-          exit 1
+          set -euo pipefail
+          if [ "$WORKFLOW_EVENT" != "workflow_dispatch" ]; then
+            echo "::error::El análisis secretless solo se autoriza mediante workflow_dispatch."
+            exit 1
+          fi
+          if [ "$WORKFLOW_REF" != "refs/heads/develop" ]; then
+            echo "::error::El análisis secretless solo se autoriza desde develop. Referencia recibida: $WORKFLOW_REF."
+            exit 1
+          fi
+          if [ "$AUTOMATIC_ANALYSIS_DISABLED" != "true" ]; then
+            echo "::error::Debe confirmarse que Automatic Analysis está desactivado antes de ejecutar el análisis."
+            exit 1
+          fi
+          echo "Ejecución autorizada desde develop con confirmación explícita."
 
   sonar:
+    name: SonarCloud analysis
     needs: guard
-    if: ${{ inputs.automatic_analysis_disabled }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -52,8 +66,30 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Remove stale coverage report
+        run: rm -rf coverage
+
       - name: Unit and component tests with coverage
         run: npm run test:coverage
+
+      - name: Validate LCOV before Sonar scanner
+        run: |
+          node scripts/validate-lcov.mjs coverage/lcov.info \
+            --root "$GITHUB_WORKSPACE" \
+            --max-age-minutes 30 \
+            --require server.mjs \
+            --require scripts/verify-production-build.mjs \
+            --require-prefix src/
+
+      - name: Verify Sonar project configuration
+        run: |
+          set -euo pipefail
+          grep -Fxq 'sonar.projectKey=Jessui630_GradeX-front' sonar-project.properties
+          grep -Fxq 'sonar.organization=jessui630' sonar-project.properties
+          grep -Fxq 'sonar.javascript.lcov.reportPaths=coverage/lcov.info' sonar-project.properties
+          grep -Fxq 'sonar.qualitygate.wait=true' sonar-project.properties
+          grep -Fxq 'sonar.qualitygate.timeout=300' sonar-project.properties
+          grep -Fxq 'sonar.sources=src,server.mjs,scripts' sonar-project.properties
 
       - name: Authenticate to SonarQube Cloud with OIDC
         id: sonar-auth
@@ -62,8 +98,25 @@ jobs:
           project-key: Jessui630_GradeX-front
           export-env: 'false'
 
+      - name: Verify OIDC credential scope
+        env:
+          SONAR_AUTH_ORGANIZATION: ${{ steps.sonar-auth.outputs.organization }}
+          SONAR_AUTH_PROJECT: ${{ steps.sonar-auth.outputs.project-key }}
+        run: |
+          set -euo pipefail
+          if [ "$SONAR_AUTH_ORGANIZATION" != "jessui630" ]; then
+            echo "::error::La credencial OIDC no corresponde a la organización esperada."
+            exit 1
+          fi
+          if [ "$SONAR_AUTH_PROJECT" != "Jessui630_GradeX-front" ]; then
+            echo "::error::La credencial OIDC no corresponde al proyecto esperado."
+            exit 1
+          fi
+          echo "Credencial OIDC temporal emitida para el proyecto correcto."
+
       - name: SonarCloud scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        timeout-minutes: 10
         env:
           SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
           SONAR_HOST_URL: https://sonarcloud.io
