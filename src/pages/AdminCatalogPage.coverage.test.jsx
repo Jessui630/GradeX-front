@@ -378,9 +378,10 @@ describe('AdminCatalogPage · cobertura de flujos administrativos', () => {
   it('selecciona otra categoría y muestra el cargador de detalle', async () => {
     const user = userEvent.setup()
     const detalle = deferred()
+    listarCategoriaMarcas.mockImplementation((idCategoria) =>
+      idCategoria === 2 ? detalle.promise : Promise.resolve([{ idMarca: 11, activa: true }]))
     renderWithAuth(<AdminCatalogPage />)
     await screen.findByText('Sneakers')
-    listarCategoriaMarcas.mockImplementationOnce(() => detalle.promise)
 
     await user.click(screen.getByText('Ropa').closest('button'))
     expect(await screen.findByText('Cargando criterios…')).toBeInTheDocument()
