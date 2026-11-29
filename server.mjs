@@ -1,6 +1,10 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { createServer, request as httpRequest } from 'node:http'
+import {
+  createServer,
+  request as httpRequest,
+  validateHeaderName,
+} from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -39,6 +43,50 @@ function trimTrailingSlashes(value) {
   let end = value.length
   while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
   return value.slice(0, end)
+}
+
+function rawHeaderValues(message, headerName) {
+  const values = []
+  const { rawHeaders } = message
+  for (let index = 0; index + 1 < rawHeaders.length; index += 2) {
+    if (rawHeaders[index].toLowerCase() === headerName) {
+      values.push(rawHeaders[index + 1])
+    }
+  }
+  return values
+}
+
+function connectionOptions(message) {
+  const tokens = new Set()
+  let invalid = false
+  for (const value of rawHeaderValues(message, 'connection')) {
+    for (const part of String(value).split(',')) {
+      const token = part.trim().toLowerCase()
+      if (token.length === 0) continue
+      try {
+        validateHeaderName(token)
+      } catch {
+        invalid = true
+        continue
+      }
+      tokens.add(token)
+    }
+  }
+  return { tokens, invalid }
+}
+
+function withoutHopByHopHeaders(message, { rejectInvalid = false } = {}) {
+  // El conjunto se crea por mensaje: una opción Connection de un cliente no
+  // puede afectar a solicitudes ni respuestas posteriores.
+  const { tokens, invalid } = connectionOptions(message)
+  if (rejectInvalid && invalid) return null
+
+  const excluded = new Set([...HOP_BY_HOP_HEADERS, ...tokens])
+  const headers = Object.create(null)
+  for (const [name, value] of Object.entries(message.headers)) {
+    if (!excluded.has(name)) headers[name] = value
+  }
+  return headers
 }
 
 export function resolveRuntimeEnvironment(value = process.env.NODE_ENV) {
@@ -99,6 +147,8 @@ export function validateBackendOrigin(
 }
 
 export function buildApiRequestPath(requestUrl) {
+  // El backslash literal no forma parte del contrato legítimo; las formas
+  // codificadas (%5C) de la query se conservan y se validan más abajo.
   if (
     typeof requestUrl !== 'string' ||
     !requestUrl.startsWith('/') ||
@@ -199,15 +249,20 @@ function proxy(request, response) {
     return
   }
 
-  const headers = Object.create(null)
-  for (const [name, value] of Object.entries(request.headers)) {
-    if (HOP_BY_HOP_HEADERS.has(name) || PROXY_CONTROLLED_HEADERS.has(name)) {
-      continue
-    }
-    headers[name] = value
+  const headers = withoutHopByHopHeaders(request, { rejectInvalid: true })
+  if (headers === null) {
+    sendJson(response, 400, {
+      title: 'Solicitud inválida',
+      status: 400,
+      detail: 'La cabecera Connection no es válida.',
+    })
+    return
   }
+  for (const name of PROXY_CONTROLLED_HEADERS) delete headers[name]
+
   headers.host = backendHostHeader
-  headers['x-forwarded-host'] = request.headers.host ?? ''
+  // GradeX-back solo consume X-Forwarded-For y X-Forwarded-Proto. No se
+  // regenera X-Forwarded-Host porque no tiene finalidad en el contrato.
   headers['x-forwarded-proto'] = 'https'
   headers['x-forwarded-for'] = request.socket.remoteAddress ?? ''
 
@@ -220,8 +275,9 @@ function proxy(request, response) {
       timeout: 60_000,
     },
     (upstreamResponse) => {
+      const responseHeaders = withoutHopByHopHeaders(upstreamResponse)
       response.writeHead(upstreamResponse.statusCode ?? 502, {
-        ...upstreamResponse.headers,
+        ...responseHeaders,
         ...securityHeaders,
       })
       upstreamResponse.pipe(response)

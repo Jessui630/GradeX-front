@@ -1,7 +1,9 @@
 // @vitest-environment node
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createServer, request as httpRequest } from 'node:http'
+import net from 'node:net'
 import process from 'node:process'
 import { mkdir, rename, rm, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
@@ -60,6 +62,22 @@ function rawRequest(targetPath, options = {}) {
   })
 }
 
+function rawSocketRequest(payload) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(Number(new URL(baseUrl).port), '127.0.0.1', () => {
+      socket.write(payload)
+    })
+    let response = ''
+    socket.on('data', (chunk) => { response += chunk.toString('latin1') })
+    socket.on('end', () => resolve(response))
+    socket.on('error', reject)
+    socket.setTimeout(3000, () => {
+      socket.destroy()
+      reject(new Error('timeout'))
+    })
+  })
+}
+
 async function existe(ruta) {
   try {
     await access(ruta)
@@ -103,6 +121,55 @@ beforeAll(async () => {
       if (request.url === '/api/redirect') {
         response.writeHead(302, { Location: 'http://example.com/destino' })
         response.end()
+        return
+      }
+      if (request.url.startsWith('/api/response-headers')) {
+        response.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-End-To-End': 'keep',
+          Connection: 'X-Hop, x-Otro, keep-alive',
+          'X-Hop': 'drop',
+          'X-Otro': 'drop-2',
+          'Keep-Alive': 'timeout=5',
+          'Proxy-Authenticate': 'Basic realm="test"',
+        })
+        response.end('respuesta-dinamica')
+        return
+      }
+      if (request.url.startsWith('/api/response-isolation')) {
+        const drop = request.url.includes('drop=1')
+        const headers = { 'Content-Type': 'text/plain; charset=utf-8' }
+        if (drop) {
+          headers.Connection = 'X-Hop'
+          headers['X-Hop'] = 'drop'
+        } else {
+          headers['X-Hop'] = 'keep'
+        }
+        response.writeHead(200, headers)
+        response.end(drop ? 'drop' : 'keep')
+        return
+      }
+      if (request.url.startsWith('/api/response-cookies')) {
+        response.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Set-Cookie': [
+            'sesion=uno; Path=/; HttpOnly',
+            'csrf=dos; Path=/; Secure',
+          ],
+        })
+        response.end(JSON.stringify({ cookies: 2 }))
+        return
+      }
+      if (request.url.startsWith('/api/response-sensitive')) {
+        response.writeHead(200, {
+          Connection: 'Set-Cookie, Content-Type, Content-Length, X-Hop',
+          'Set-Cookie': ['sensible=uno; Path=/'],
+          'Content-Type': 'text/plain',
+          'Content-Length': Buffer.byteLength('respuesta-sensible'),
+          'X-Hop': 'drop',
+          'X-End-To-End': 'keep',
+        })
+        response.end('respuesta-sensible')
         return
       }
       response.writeHead(200, { 'Content-Type': 'application/json', 'X-Upstream': 'yes' })
@@ -290,7 +357,7 @@ describe('servidor Node de producción', () => {
     expect(received.headers.host).toBe(new URL(upstreamUrl).host)
     expect(received.headers['x-forwarded-proto']).toBe('https')
     expect(received.headers['x-forwarded-for']).toMatch(/127\.0\.0\.1/)
-    expect(received.headers['x-forwarded-host']).toBe(hostAtacante)
+    expect(received.headers['x-forwarded-host']).toBeUndefined()
     expect(received.headers.forwarded).toBeUndefined()
     expect(received.headers['x-original-url']).toBeUndefined()
     expect(received.headers['x-rewrite-url']).toBeUndefined()
@@ -352,6 +419,28 @@ describe('servidor Node de producción', () => {
     expect(buildApiRequestPath('/api/echo?uno=1&dos=a%20b')).toBe(
       '/api/echo?uno=1&dos=a%20b',
     )
+    expect(buildApiRequestPath('/api/echo?q=Jos%C3%A9%20P%C3%A9rez')).toBe(
+      '/api/echo?q=Jos%C3%A9%20P%C3%A9rez',
+    )
+    expect(buildApiRequestPath('/api/echo?q=C%3A%5Ctemp')).toBe(
+      '/api/echo?q=C%3A%5Ctemp',
+    )
+    expect(
+      buildApiRequestPath(
+        '/api/echo?estado=PENDIENTE_ASIGNACION&pagina=1&tamanoPagina=20',
+      ),
+    ).toBe('/api/echo?estado=PENDIENTE_ASIGNACION&pagina=1&tamanoPagina=20')
+    expect(buildApiRequestPath('/api/echo?a=1&a=2&vacio=&flag')).toBe(
+      '/api/echo?a=1&a=2&vacio=&flag',
+    )
+    expect(buildApiRequestPath('/api/echo?q=%26%3D%3F')).toBe(
+      '/api/echo?q=%26%3D%3F',
+    )
+    expect(
+      buildApiRequestPath(
+        `/api/echo?q=C:${String.fromCharCode(92)}temp`,
+      ),
+    ).toBeNull()
     expect(buildApiRequestPath('/api/../package.json')).toBeNull()
     expect(buildApiRequestPath('/api/%2e%2e/package.json')).toBeNull()
     expect(buildApiRequestPath('/api/%2fadministracion')).toBeNull()
@@ -377,6 +466,291 @@ describe('servidor Node de producción', () => {
     expect(upstreamRequests.length).toBe(beforeUpstream + 1)
     expect(upstreamRequests.at(-1).url).toBe('/api/redirect')
     expect(attackerRequests.length).toBe(beforeAttacker)
+  })
+
+  it('elimina encabezados nombrados dinámicamente en Connection', async () => {
+    const before = upstreamRequests.length
+    const response = await rawRequest('/api/echo?dinamico=1', {
+      method: 'POST',
+      headers: {
+        Connection: 'X-Hop,  x-Otro , keep-alive',
+        'X-Hop': 'drop',
+        'X-Otro': 'drop-2',
+        'X-Keep': 'keep',
+        'Content-Type': 'text/plain',
+      },
+      body: 'cuerpo-dinamico',
+    })
+
+    expect(response.status).toBe(200)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers['x-hop']).toBeUndefined()
+    expect(received.headers['x-otro']).toBeUndefined()
+    expect(received.headers['x-keep']).toBe('keep')
+    expect((received.headers.connection ?? '').toLowerCase()).not.toContain('x-hop')
+    expect(received.body).toBe('cuerpo-dinamico')
+  })
+
+  it('interpreta Connection repetido y elimina todos sus campos', async () => {
+    const before = upstreamRequests.length
+    const raw = await rawSocketRequest(
+      'POST /api/echo?repetido=1 HTTP/1.1\r\n' +
+        'Host: frontend.local\r\n' +
+        'Connection: X-Uno\r\n' +
+        'Connection: x-Dos, close\r\n' +
+        'X-Uno: drop-1\r\n' +
+        'X-Dos: drop-2\r\n' +
+        'X-Keep: keep\r\n' +
+        'Content-Length: 0\r\n\r\n',
+    )
+
+    expect(raw.startsWith('HTTP/1.1 200')).toBe(true)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers['x-uno']).toBeUndefined()
+    expect(received.headers['x-dos']).toBeUndefined()
+    expect(received.headers['x-keep']).toBe('keep')
+  })
+
+  it('rechaza Connection con tokens inválidos sin contactar al backend', async () => {
+    const before = upstreamRequests.length
+    const raw = await rawSocketRequest(
+      'GET /api/echo?connection-invalida=1 HTTP/1.1\r\n' +
+        'Host: frontend.local\r\n' +
+        'Connection: x-hop, bad token\r\n' +
+        'X-Hop: drop\r\n' +
+        'Connection: close\r\n\r\n',
+    )
+
+    expect(raw.startsWith('HTTP/1.1 400')).toBe(true)
+    expect(upstreamRequests.length).toBe(before)
+  })
+
+  it('conserva encabezados end-to-end cuando Connection no declara campos', async () => {
+    const before = upstreamRequests.length
+    const response = await rawRequest('/api/echo?sin-dinamico=1', {
+      headers: {
+        Connection: ' , close',
+        'X-Keep': 'keep',
+      },
+    })
+
+    expect(response.status).toBe(200)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers['x-keep']).toBe('keep')
+  })
+
+  it('acepta solicitudes sin Connection y conserva campos end-to-end', async () => {
+    const before = upstreamRequests.length
+    const raw = await rawSocketRequest(
+      'GET /api/echo?sin-connection=1 HTTP/1.0\r\n' +
+        'Host: frontend.local\r\n' +
+        'X-Keep: keep\r\n\r\n',
+    )
+
+    expect(raw.startsWith('HTTP/1.1 200')).toBe(true)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers['x-keep']).toBe('keep')
+  })
+
+  it('elimina los encabezados hop-by-hop estáticos de la solicitud', async () => {
+    const before = upstreamRequests.length
+    const raw = await rawSocketRequest(
+      'GET /api/echo?estaticos=1 HTTP/1.1\r\n' +
+        'Host: frontend.local\r\n' +
+        'Connection: close\r\n' +
+        'Keep-Alive: timeout=5\r\n' +
+        'TE: trailers\r\n' +
+        'Trailer: X-Trailer\r\n' +
+        'Proxy-Authorization: Basic sintetico\r\n' +
+        'X-Keep: keep\r\n\r\n',
+    )
+
+    expect(raw.startsWith('HTTP/1.1 200')).toBe(true)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers['keep-alive']).toBeUndefined()
+    expect(received.headers.te).toBeUndefined()
+    expect(received.headers.trailer).toBeUndefined()
+    expect(received.headers['proxy-authorization']).toBeUndefined()
+    expect(received.headers['x-keep']).toBe('keep')
+  })
+
+  it('aísla el filtro dinámico entre solicitudes consecutivas y concurrentes', async () => {
+    const before = upstreamRequests.length
+    await rawRequest('/api/echo?aislado=1', {
+      headers: { Connection: 'x-hop', 'X-Hop': 'drop' },
+    })
+    await rawRequest('/api/echo?aislado=2', {
+      headers: { 'X-Hop': 'keep' },
+    })
+    const [primera, segunda] = await Promise.all([
+      rawRequest('/api/echo?concurrente=a', {
+        headers: { Connection: 'x-hop', 'X-Hop': 'drop-a' },
+      }),
+      rawRequest('/api/echo?concurrente=b', {
+        headers: { 'X-Hop': 'keep-b' },
+      }),
+    ])
+    expect(primera.status).toBe(200)
+    expect(segunda.status).toBe(200)
+
+    const logs = upstreamRequests.slice(before)
+    const porUrl = Object.fromEntries(logs.map((entry) => [entry.url, entry]))
+    expect(porUrl['/api/echo?aislado=1'].headers['x-hop']).toBeUndefined()
+    expect(porUrl['/api/echo?aislado=2'].headers['x-hop']).toBe('keep')
+    expect(porUrl['/api/echo?concurrente=a'].headers['x-hop']).toBeUndefined()
+    expect(porUrl['/api/echo?concurrente=b'].headers['x-hop']).toBe('keep-b')
+  })
+
+  it('no reenvía campos críticos declarados hop-by-hop', async () => {
+    const before = upstreamRequests.length
+    const body = JSON.stringify({ dato: 'sensible' })
+    const response = await rawRequest('/api/echo?sensibles=1', {
+      method: 'POST',
+      headers: {
+        Connection:
+          'authorization, cookie, x-csrf-token, idempotency-key, content-type, content-length, host, set-cookie',
+        Authorization: 'Bearer sintetico',
+        Cookie: 'sesion=abc',
+        'X-CSRF-Token': 'csrf-sintetico',
+        'Idempotency-Key': '33333333-3333-4333-8333-333333333333',
+        'Content-Type': 'application/json',
+        'Content-Length': String(Buffer.byteLength(body)),
+        'Set-Cookie': 'maliciosa=1',
+        Host: 'evil.example',
+      },
+      body,
+    })
+
+    expect(response.status).toBe(200)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers.authorization).toBeUndefined()
+    expect(received.headers.cookie).toBeUndefined()
+    expect(received.headers['x-csrf-token']).toBeUndefined()
+    expect(received.headers['idempotency-key']).toBeUndefined()
+    expect(received.headers['content-type']).toBeUndefined()
+    expect(received.headers['content-length']).toBeUndefined()
+    expect(received.headers['set-cookie']).toBeUndefined()
+    expect(received.headers.host).toBe(new URL(upstreamUrl).host)
+    expect(received.body).toBe(body)
+    expect(received.headers['transfer-encoding']).toBe('chunked')
+  })
+
+  it('rechaza framing ambiguo y preserva Transfer-Encoding chunked legítimo', async () => {
+    const before = upstreamRequests.length
+    const ambiguo = await rawSocketRequest(
+      'POST /api/echo?framing=ambiguo HTTP/1.1\r\n' +
+        'Host: frontend.local\r\n' +
+        'Content-Length: 4\r\n' +
+        'Transfer-Encoding: chunked\r\n' +
+        'Connection: close\r\n\r\n' +
+        '0\r\n\r\n',
+    )
+    expect(ambiguo.startsWith('HTTP/1.1 400')).toBe(true)
+    expect(upstreamRequests.length).toBe(before)
+
+    const chunked = await rawSocketRequest(
+      'POST /api/echo?framing=chunked HTTP/1.1\r\n' +
+        'Host: frontend.local\r\n' +
+        'Transfer-Encoding: chunked\r\n' +
+        'Content-Type: text/plain\r\n' +
+        'Connection: close\r\n\r\n' +
+        '4\r\nhola\r\n0\r\n\r\n',
+    )
+    expect(chunked.startsWith('HTTP/1.1 200')).toBe(true)
+    const received = upstreamRequests.at(-1)
+    expect(received.url).toBe('/api/echo?framing=chunked')
+    expect(received.body).toBe('hola')
+  })
+
+  it('preserva multipart, CSRF, idempotencia y cookies legítimas', async () => {
+    const before = upstreamRequests.length
+    const boundary = '----GradeXTestBoundary'
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="archivo"; filename="evidencia.png"',
+      'Content-Type: image/png',
+      '',
+      'contenido-sintetico',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n')
+    const idempotencyKey = '44444444-4444-4444-8444-444444444444'
+    const response = await rawRequest('/api/solicitudes/1/evidencias', {
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        'Content-Length': String(Buffer.byteLength(body)),
+        'X-CSRF-Token': 'csrf-sintetico',
+        'Idempotency-Key': idempotencyKey,
+        Cookie: 'sesion=abc',
+      },
+      body,
+    })
+
+    expect(response.status).toBe(200)
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers['content-type']).toBe(
+      `multipart/form-data; boundary=${boundary}`,
+    )
+    expect(received.headers['content-length']).toBe(String(Buffer.byteLength(body)))
+    expect(received.headers['x-csrf-token']).toBe('csrf-sintetico')
+    expect(received.headers['idempotency-key']).toBe(idempotencyKey)
+    expect(received.headers.cookie).toBe('sesion=abc')
+    expect(received.body).toBe(body)
+  })
+
+  it('elimina encabezados dinámicos de la respuesta upstream', async () => {
+    const response = await fetch(`${baseUrl}/api/response-headers`)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('respuesta-dinamica')
+    expect(response.headers.get('x-hop')).toBeNull()
+    expect(response.headers.get('x-otro')).toBeNull()
+    expect(response.headers.get('proxy-authenticate')).toBeNull()
+    expect(response.headers.get('x-end-to-end')).toBe('keep')
+  })
+
+  it('aísla el filtro dinámico entre respuestas', async () => {
+    const primera = await fetch(`${baseUrl}/api/response-isolation?drop=1`)
+    const segunda = await fetch(`${baseUrl}/api/response-isolation?drop=0`)
+    expect(await primera.text()).toBe('drop')
+    expect(primera.headers.get('x-hop')).toBeNull()
+    expect(await segunda.text()).toBe('keep')
+    expect(segunda.headers.get('x-hop')).toBe('keep')
+  })
+
+  it('preserva múltiples Set-Cookie legítimos', async () => {
+    const response = await fetch(`${baseUrl}/api/response-cookies`)
+    const cookies = response.headers.getSetCookie()
+    expect(cookies).toHaveLength(2)
+    expect(cookies[0]).toContain('sesion=uno')
+    expect(cookies[1]).toContain('csrf=dos')
+    expect(await response.json()).toEqual({ cookies: 2 })
+  })
+
+  it('elimina campos críticos declarados hop-by-hop por el upstream', async () => {
+    const response = await fetch(`${baseUrl}/api/response-sensitive`)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('respuesta-sensible')
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(response.headers.get('content-type')).toBeNull()
+    expect(response.headers.get('content-length')).toBeNull()
+    expect(response.headers.get('x-hop')).toBeNull()
+    expect(response.headers.get('x-end-to-end')).toBe('keep')
+  })
+
+  it('conserva query strings legítimas codificadas', async () => {
+    const url =
+      '/api/echo?q=Jos%C3%A9%20P%C3%A9rez&q=C%3A%5Ctemp&estado=PENDIENTE_ASIGNACION&pagina=1&tamanoPagina=20&vacio='
+    const response = await fetch(`${baseUrl}${url}`)
+    expect(response.status).toBe(200)
+    expect((await response.json()).url).toBe(url)
   })
 
   it('rechaza rutas que intentan cambiar el origen o salir del prefijo API', async () => {
