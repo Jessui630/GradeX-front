@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RegisterPage } from './RegisterPage'
 import { ApiError } from '../lib/ApiError'
@@ -78,6 +78,32 @@ describe('RegisterPage', () => {
     expect(await screen.findByRole('alert'))
       .toHaveTextContent('No fue posible conectar con el servidor.')
     expect(screen.getByRole('button', { name: /Crear cuenta/ })).toBeEnabled()
+  })
+
+  it('realiza un único registro ante dos submits en el mismo turno', async () => {
+    const user = userEvent.setup()
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    const registrar = vi.fn().mockReturnValue(pendiente)
+    renderWithAuth(<RutasRegistro />, { route: '/registro', auth: { registrar } })
+
+    await user.type(screen.getByLabelText('Nombre completo'), 'Cuenta de prueba')
+    await user.type(screen.getByLabelText('Correo electrónico'), 'cuenta@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'Contraseña de prueba 2026')
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'Contraseña de prueba 2026')
+    const boton = screen.getByRole('button', { name: /Crear cuenta/ })
+
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+
+    expect(registrar).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolver({ idUsuario: 3 })
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
   })
 
   it('redirige si ya hay sesión', () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppShell } from './AppShell'
 import { contarNoLeidas } from '../features/notificaciones/notificaciones.api'
@@ -83,4 +83,32 @@ describe('AppShell', () => {
 
     expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
     expect(cerrarSesion).toHaveBeenCalledTimes(1)
+  })
+
+  it('ejecuta un único logout ante dos eventos en el mismo turno', async () => {
+    contarNoLeidas.mockReset().mockResolvedValue({ noLeidas: 0 })
+    const user = userEvent.setup()
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    const cerrarSesion = vi.fn().mockReturnValue(pendiente)
+    renderWithAuth(<RutasApp />, {
+      route: '/app',
+      usuario: { idUsuario: 1, nombreCompleto: 'Usuario', roles: ['Solicitante'] },
+      auth: { cerrarSesion },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Menú de cuenta' }))
+    const boton = screen.getByRole('menuitem', { name: 'Cerrar sesión' })
+
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+
+    expect(cerrarSesion).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolver()
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
   })

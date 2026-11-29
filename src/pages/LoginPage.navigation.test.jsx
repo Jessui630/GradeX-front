@@ -34,5 +34,9 @@ describe('LoginPage · navegación posterior al inicio de sesión', () => {
     expect(iniciarSesion).toHaveBeenCalledTimes(1)
     expect(mocks.navigate).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: /Entrar a GradeX/ })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: /Entrar a GradeX/ }))
+    expect(iniciarSesion).toHaveBeenCalledTimes(1)
+    expect(mocks.navigate).toHaveBeenCalledTimes(1)
   })
 })

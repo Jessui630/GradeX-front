@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NewEvaluationPage } from './NewEvaluationPage'
 import {
@@ -348,6 +348,178 @@ describe('NewEvaluationPage · flujos de evaluación', () => {
     const claves = crearSolicitud.mock.calls.map(([, clave]) => clave)
     expect(claves).toHaveLength(2)
     expect(claves[0]).toBe(claves[1])
+  })
+
+  it('crea una sola solicitud ante dos submits en el mismo turno', async () => {
+    const user = userEvent.setup()
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    crearSolicitud.mockReturnValueOnce(pendiente)
+    renderWithAuth(<NewEvaluationPage />)
+    await seleccionarSneakers(user)
+    await user.type(screen.getByLabelText(/Nombre del producto/), 'Producto nuevo')
+    await user.selectOptions(screen.getByLabelText(/Marca/), '11')
+    const boton = screen.getByRole('button', { name: /Continuar a evidencia/ })
+
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+
+    expect(crearSolicitud).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolver(borrador)
+      await Promise.resolve()
+    })
+    expect(await screen.findByRole('heading', { name: 'Adjunta la evidencia' })).toBeInTheDocument()
+  })
+
+  it('sube una sola evidencia ante dos selecciones en el mismo turno', async () => {
+    const user = userEvent.setup()
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    const { container } = renderWithAuth(<NewEvaluationPage />)
+    await seleccionarSneakers(user)
+    await completarProducto(user)
+    await screen.findByRole('heading', { name: 'Adjunta la evidencia' })
+    subirEvidencia.mockReturnValueOnce(pendiente)
+    const input = container.querySelector('#evidencia-21')
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [archivoPng] } })
+      fireEvent.change(input, { target: { files: [archivoPng] } })
+    })
+
+    expect(subirEvidencia).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolver({
+        idEvidencia: 31,
+        idTipoEvidencia: 21,
+        nombre: 'Foto',
+        nombreOriginal: 'foto.png',
+      })
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Vista previa Foto')).toBeInTheDocument()
+  })
+
+  it('permite subir evidencias de tipos distintos en paralelo', async () => {
+    const user = userEvent.setup()
+    const diferido = () => {
+      let resolver
+      const promise = new Promise((resolve) => { resolver = resolve })
+      return { promise, resolver }
+    }
+    const vistaGeneral = diferido()
+    const etiqueta = diferido()
+    subirEvidencia.mockImplementation((idSolicitud, idTipo) => (
+      idTipo === 21 ? vistaGeneral.promise : etiqueta.promise
+    ))
+    const { container } = renderWithAuth(<NewEvaluationPage />)
+    await seleccionarSneakers(user)
+    await completarProducto(user)
+    await screen.findByRole('heading', { name: 'Adjunta la evidencia' })
+
+    await act(async () => {
+      fireEvent.change(container.querySelector('#evidencia-21'), {
+        target: { files: [archivoPng] },
+      })
+      fireEvent.change(container.querySelector('#evidencia-22'), {
+        target: { files: [archivoPng] },
+      })
+    })
+
+    expect(subirEvidencia).toHaveBeenCalledTimes(2)
+    await act(async () => {
+      vistaGeneral.resolver({
+        idEvidencia: 31,
+        idTipoEvidencia: 21,
+        nombre: 'Foto general',
+        nombreOriginal: 'foto.png',
+      })
+      etiqueta.resolver({
+        idEvidencia: 32,
+        idTipoEvidencia: 22,
+        nombre: 'Foto etiqueta',
+        nombreOriginal: 'foto.png',
+      })
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Vista previa Foto general')).toBeInTheDocument()
+    expect(await screen.findByText('Vista previa Foto etiqueta')).toBeInTheDocument()
+  })
+
+  it('envía una sola solicitud ante dos eventos en el mismo turno', async () => {
+    const user = userEvent.setup()
+    const { container } = renderWithAuth(<NewEvaluationPage />)
+    await seleccionarSneakers(user)
+    await completarProducto(user)
+    await screen.findByRole('heading', { name: 'Adjunta la evidencia' })
+    await user.upload(container.querySelector('#evidencia-21'), archivoPng)
+    await user.click(await screen.findByRole('button', { name: /Revisar solicitud/ }))
+    await screen.findByRole('heading', { name: 'Revisa antes de enviar' })
+
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    enviarSolicitud.mockReturnValueOnce(pendiente)
+    const boton = screen.getByRole('button', { name: /Enviar solicitud/ })
+
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+
+    expect(enviarSolicitud).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolver({
+        idSolicitud: 5,
+        folio: 'SOL-5',
+        estadoCodigo: 'PENDIENTE_ASIGNACION',
+        estadoNombre: 'Pendiente de asignación',
+      })
+      await Promise.resolve()
+    })
+    expect(await screen.findByRole('heading', { name: 'Tu evaluación ya está en cola.' }))
+      .toBeInTheDocument()
+  })
+
+  it('ignora la respuesta de una categoría anterior si llega después', async () => {
+    const user = userEvent.setup()
+    const diferido = () => {
+      let resolver
+      const promise = new Promise((resolve) => { resolver = resolve })
+      return { promise, resolver }
+    }
+    const sneakersMarcas = diferido()
+    const sneakersRequisitos = diferido()
+    const ropaMarcas = diferido()
+    const ropaRequisitos = diferido()
+    listarMarcas.mockImplementation((id) => (
+      id === 1 ? sneakersMarcas.promise : ropaMarcas.promise
+    ))
+    obtenerRequisitos.mockImplementation((id) => (
+      id === 1 ? sneakersRequisitos.promise : ropaRequisitos.promise
+    ))
+
+    renderWithAuth(<NewEvaluationPage />)
+    await user.click(await screen.findByRole('button', { name: /Sneakers/ }))
+    await user.click(screen.getByRole('button', { name: /Ropa/ }))
+
+    await act(async () => {
+      ropaMarcas.resolver([{ idMarca: 22, nombre: 'Marca Ropa' }])
+      ropaRequisitos.resolver({ campos: [], evidencias: [] })
+      await Promise.resolve()
+    })
+    expect(await screen.findByRole('heading', { name: 'Datos del producto' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Marca Ropa' })).toBeInTheDocument()
+
+    await act(async () => {
+      sneakersMarcas.resolver([{ idMarca: 11, nombre: 'Marca Sneakers' }])
+      sneakersRequisitos.resolver({ campos: [], evidencias: [] })
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('option', { name: 'Marca Sneakers' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Marca Ropa' })).toBeInTheDocument()
   })
 
 })

@@ -55,5 +55,9 @@ describe('AppShell · navegación de cierre de sesión', () => {
     )
     expect(cerrarSesion).toHaveBeenCalledTimes(1)
     expect(mocks.navigate).toHaveBeenCalledWith('/login', { replace: true })
+
+    await user.click(screen.getByRole('button', { name: 'Menú de cuenta' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
+    expect(cerrarSesion).toHaveBeenCalledTimes(1)
   })
 })

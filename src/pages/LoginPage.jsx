@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
@@ -19,6 +19,7 @@ export function LoginPage() {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const loginEnCursoRef = useRef(false)
 
   const destino = location.state?.from?.pathname ?? '/app'
   const registroExitoso = Boolean(location.state?.registrado)
@@ -52,12 +53,16 @@ export function LoginPage() {
     setErrorGeneral('')
     if (Object.keys(validacion).length > 0) return
 
+    if (loginEnCursoRef.current) return
+    loginEnCursoRef.current = true
     setEnviando(true)
+    let autenticado = false
     try {
       await iniciarSesion({
         correo: formulario.correo.trim(),
         contrasena: formulario.contrasena,
       })
+      autenticado = true
       window.sessionStorage.removeItem('gradex-contrasena-actualizada')
       try {
         await navigate(destino, { replace: true })
@@ -73,6 +78,7 @@ export function LoginPage() {
         setErrorGeneral(mensajeDeError(error))
       }
     } finally {
+      if (!autenticado) loginEnCursoRef.current = false
       setEnviando(false)
     }
   }

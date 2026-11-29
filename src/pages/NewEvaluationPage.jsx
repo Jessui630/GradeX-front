@@ -82,20 +82,33 @@ export function NewEvaluationPage() {
   const [draft, setDraft] = useState(null)
   const [evidencias, setEvidencias] = useState([])
   const [descripciones, setDescripciones] = useState({})
-  const [subiendo, setSubiendo] = useState(null)
+  const [subiendo, setSubiendo] = useState([])
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState('')
   const [resultado, setResultado] = useState(null)
+  const creacionEnCursoRef = useRef(false)
+  const envioEnCursoRef = useRef(false)
+  const subidasEnCursoRef = useRef(new Set())
+  const recargaCategoriasRef = useRef(false)
+  const categoriaSolicitudRef = useRef(0)
 
   const cargarCategoria = useCallback(async (id) => {
-    const [marcasCategoria, requisitosCategoria] = await Promise.all([
-      listarMarcas(id),
-      obtenerRequisitos(id),
-    ])
-    setMarcas(marcasCategoria)
-    setRequisitos(requisitosCategoria)
+    const solicitud = ++categoriaSolicitudRef.current
+    try {
+      const [marcasCategoria, requisitosCategoria] = await Promise.all([
+        listarMarcas(id),
+        obtenerRequisitos(id),
+      ])
+      if (solicitud !== categoriaSolicitudRef.current) return false
+      setMarcas(marcasCategoria)
+      setRequisitos(requisitosCategoria)
+      return true
+    } catch (error) {
+      if (solicitud !== categoriaSolicitudRef.current) return false
+      throw error
+    }
   }, [])
 
   useEffect(() => {
@@ -130,8 +143,8 @@ export function NewEvaluationPage() {
             observaciones: detalle.observaciones ?? '',
             idMarca: detalle.idMarca ? String(detalle.idMarca) : '',
           })
-          await cargarCategoria(detalle.idCategoria)
-          if (activo) setPaso(3)
+          const categoriaVigente = await cargarCategoria(detalle.idCategoria)
+          if (activo && categoriaVigente) setPaso(3)
         }
       } finally {
         if (activo) setCargando(false)
@@ -189,8 +202,8 @@ export function NewEvaluationPage() {
     setErrores({})
     setErrorGeneral('')
     try {
-      await cargarCategoria(idCategoria)
-      setPaso(2)
+      const categoriaVigente = await cargarCategoria(idCategoria)
+      if (categoriaVigente) setPaso(2)
     } catch (error) {
       setErrorGeneral(mensajeDeError(error))
     }
@@ -206,6 +219,8 @@ export function NewEvaluationPage() {
     setErrores(validacion)
     setErrorGeneral('')
     if (Object.keys(validacion).length > 0) return
+    if (creacionEnCursoRef.current) return
+    creacionEnCursoRef.current = true
 
     setGuardando(true)
     try {
@@ -233,11 +248,14 @@ export function NewEvaluationPage() {
         setErrorGeneral(campos.idCategoria || mensajeDeError(error))
       }
     } finally {
+      creacionEnCursoRef.current = false
       setGuardando(false)
     }
   }
 
   async function recargarCategorias() {
+    if (recargaCategoriasRef.current) return
+    recargaCategoriasRef.current = true
     setErrorGeneral('')
     setCargando(true)
     try {
@@ -245,6 +263,7 @@ export function NewEvaluationPage() {
     } catch (error) {
       setErrorGeneral(mensajeDeError(error))
     } finally {
+      recargaCategoriasRef.current = false
       setCargando(false)
     }
   }
@@ -275,7 +294,9 @@ export function NewEvaluationPage() {
       return
     }
 
-    setSubiendo(tipo.idTipoEvidencia)
+    if (subidasEnCursoRef.current.has(tipo.idTipoEvidencia)) return
+    subidasEnCursoRef.current.add(tipo.idTipoEvidencia)
+    setSubiendo((actual) => [...actual, tipo.idTipoEvidencia])
     setErrorGeneral('')
     try {
       const evidencia = await subirEvidencia(
@@ -299,12 +320,15 @@ export function NewEvaluationPage() {
         [tipo.idTipoEvidencia]: '',
       }))
     } finally {
-      setSubiendo(null)
+      subidasEnCursoRef.current.delete(tipo.idTipoEvidencia)
+      setSubiendo((actual) => actual.filter((id) => id !== tipo.idTipoEvidencia))
     }
   }
 
   async function confirmarEnvio() {
     if (!draft) return
+    if (envioEnCursoRef.current) return
+    envioEnCursoRef.current = true
     setGuardando(true)
     setErrorGeneral('')
     setErrores({})
@@ -316,6 +340,7 @@ export function NewEvaluationPage() {
       setErrores(erroresDeCampo(error))
       setErrorGeneral(mensajeDeError(error))
     } finally {
+      envioEnCursoRef.current = false
       setGuardando(false)
     }
   }
@@ -355,7 +380,7 @@ export function NewEvaluationPage() {
           <div className="upload-control">
             <input
               accept="image/jpeg,image/png,image/webp"
-              disabled={subiendo === tipo.idTipoEvidencia}
+              disabled={subiendo.includes(tipo.idTipoEvidencia)}
               id={`evidencia-${tipo.idTipoEvidencia}`}
               onChange={(evento) => {
                 const archivo = evento.target.files?.[0]
@@ -368,11 +393,11 @@ export function NewEvaluationPage() {
             />
             <button
               className="button button-secondary"
-              disabled={subiendo === tipo.idTipoEvidencia}
+              disabled={subiendo.includes(tipo.idTipoEvidencia)}
               onClick={() => document.getElementById(`evidencia-${tipo.idTipoEvidencia}`)?.click()}
               type="button"
             >
-              {subiendo === tipo.idTipoEvidencia ? (
+              {subiendo.includes(tipo.idTipoEvidencia) ? (
                 <><span className="spinner spinner-small" /> Subiendo…</>
               ) : (
                 <><Icon name="certificate" size={17} /> {lista.length > 0 ? 'Reemplazar imagen' : 'Añadir imagen'}</>
@@ -703,7 +728,7 @@ export function NewEvaluationPage() {
             </button>
             <button
               className="button button-primary"
-              disabled={requisitos === null || !evidenciaRequeridaCompleta || Boolean(subiendo)}
+              disabled={requisitos === null || !evidenciaRequeridaCompleta || subiendo.length > 0}
               onClick={() => setPaso(4)}
               type="button"
             >
