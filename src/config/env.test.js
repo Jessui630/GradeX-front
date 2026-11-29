@@ -18,4 +18,11 @@ describe('configuración de entorno', () => {
       'https://api.example.com/base',
     )
   })
+
+  it('procesa entradas largas y malformadas de forma determinista', () => {
+    expect(sinBarrasFinales('/'.repeat(10_000))).toBe('')
+    expect(sinBarrasFinales(`${'a'.repeat(10_000)}${'/'.repeat(100)}`)).toBe(
+      'a'.repeat(10_000),
+    )
+  })
 })
