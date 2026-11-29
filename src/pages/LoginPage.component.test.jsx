@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LoginPage } from './LoginPage'
 import { ApiError } from '../lib/ApiError'
@@ -75,6 +75,47 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert'))
       .toHaveTextContent('No fue posible conectar con el servidor.')
     expect(screen.getByRole('button', { name: /Entrar a GradeX/ })).toBeEnabled()
+  })
+
+  it('realiza una única autenticación ante dos submits en el mismo turno', async () => {
+    const user = userEvent.setup()
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    const iniciarSesion = vi.fn().mockReturnValue(pendiente)
+    renderWithAuth(<RutasLogin />, { route: '/login', auth: { iniciarSesion } })
+
+    await user.type(screen.getByLabelText('Correo electrónico'), 'usuario@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'Contraseña de prueba 2026')
+    const boton = screen.getByRole('button', { name: /Entrar a GradeX/ })
+
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+
+    expect(iniciarSesion).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      resolver({ idUsuario: 7, roles: ['Solicitante'] })
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Panel autenticado')).toBeInTheDocument()
+  })
+
+  it('permite un reintento legítimo tras credenciales rechazadas', async () => {
+    const user = userEvent.setup()
+    const iniciarSesion = vi.fn()
+      .mockRejectedValueOnce(new ApiError('Credenciales inválidas', { status: 401 }))
+      .mockResolvedValueOnce({ idUsuario: 7, roles: ['Solicitante'] })
+    renderWithAuth(<RutasLogin />, { route: '/login', auth: { iniciarSesion } })
+
+    await user.type(screen.getByLabelText('Correo electrónico'), 'usuario@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'Contraseña de prueba 2026')
+    await user.click(screen.getByRole('button', { name: /Entrar a GradeX/ }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Entrar a GradeX/ }))
+    expect(await screen.findByText('Panel autenticado')).toBeInTheDocument()
+    expect(iniciarSesion).toHaveBeenCalledTimes(2)
   })
 
   it('redirige al panel si ya existe una sesión', () => {

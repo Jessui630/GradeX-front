@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
@@ -14,6 +14,7 @@ export function AppShell() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
   const [errorNavegacion, setErrorNavegacion] = useState('')
+  const logoutEnCursoRef = useRef(false)
 
   const enlaces = [{ to: '/app', label: 'Resumen', icon: 'home', end: true }]
 
@@ -35,7 +36,8 @@ export function AppShell() {
   enlaces.push({ to: '/app/perfil', label: 'Perfil', icon: 'user' })
 
   async function salir() {
-    if (saliendo) return
+    if (logoutEnCursoRef.current) return
+    logoutEnCursoRef.current = true
     setSaliendo(true)
     setErrorNavegacion('')
     try {

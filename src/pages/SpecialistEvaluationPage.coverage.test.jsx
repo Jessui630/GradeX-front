@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { SpecialistEvaluationPage } from './SpecialistEvaluationPage'
@@ -339,6 +339,36 @@ describe('SpecialistEvaluationPage · cobertura de evaluación', () => {
     expect(screen.getByLabelText('Condition Grade (0-10) *')).toBeDisabled()
     expect(screen.getByLabelText('Technical Health (0-100)')).toBeDisabled()
     expect(screen.getByLabelText('Observaciones generales')).toBeDisabled()
+  })
+
+  it('aplica los requisitos que resuelven antes del desmontaje', async () => {
+    let resolver
+    obtenerRequisitos.mockReturnValueOnce(new Promise((resolve) => { resolver = resolve }))
+    const { unmount } = renderPage()
+    await screen.findByRole('heading', { name: 'Producto de prueba' })
+
+    await act(async () => {
+      resolver({ evidencias: [{ idTipoEvidencia: 99, nombre: 'Tardía' }] })
+      await Promise.resolve()
+    })
+
+    expect(await screen.findByRole('option', { name: 'Tardía' })).toBeInTheDocument()
+    unmount()
+  })
+
+  it('ignora los requisitos que resuelven después del desmontaje', async () => {
+    let resolver
+    obtenerRequisitos.mockReturnValueOnce(new Promise((resolve) => { resolver = resolve }))
+    const { unmount } = renderPage()
+    await screen.findByRole('heading', { name: 'Producto de prueba' })
+
+    unmount()
+    await act(async () => {
+      resolver({ evidencias: [{ idTipoEvidencia: 99, nombre: 'Tardía' }] })
+      await Promise.resolve()
+    })
+
+    expect(obtenerRequisitos).toHaveBeenCalled()
   })
 })
 

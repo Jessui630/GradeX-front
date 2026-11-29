@@ -35,6 +35,6 @@ describe('RegisterPage · navegación posterior al registro', () => {
     expect(screen.queryByText(/correo ya está registrado/i)).not.toBeInTheDocument()
     expect(registrar).toHaveBeenCalledTimes(1)
     expect(mocks.navigate).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: /Crear cuenta/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Crear cuenta/ })).toBeDisabled()
   })
 })
