@@ -68,3 +68,19 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
     expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
   })
+
+  it('cierra sesión y navega al acceso cuando el servidor responde', async () => {
+    const user = userEvent.setup()
+    const cerrarSesion = vi.fn().mockResolvedValue()
+    renderWithAuth(<RutasApp />, {
+      route: '/app',
+      usuario: { idUsuario: 1, nombreCompleto: 'Usuario', roles: ['Solicitante'] },
+      auth: { cerrarSesion },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Menú de cuenta' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
+
+    expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
+    expect(cerrarSesion).toHaveBeenCalledTimes(1)
+  })

@@ -133,14 +133,18 @@ export function NewEvaluationPage() {
           await cargarCategoria(detalle.idCategoria)
           if (activo) setPaso(3)
         }
-      } catch (error) {
-        if (activo) setErrorGeneral(mensajeDeError(error))
       } finally {
         if (activo) setCargando(false)
       }
     }
 
-    cargar()
+    function iniciarCarga() {
+      cargar().catch((error) => {
+        if (activo) setErrorGeneral(mensajeDeError(error))
+      })
+    }
+
+    iniciarCarga()
     return () => {
       activo = false
     }
@@ -294,8 +298,6 @@ export function NewEvaluationPage() {
         ...actual,
         [tipo.idTipoEvidencia]: '',
       }))
-    } catch (error) {
-      setErrorGeneral(mensajeDeError(error))
     } finally {
       setSubiendo(null)
     }
@@ -358,7 +360,9 @@ export function NewEvaluationPage() {
               onChange={(evento) => {
                 const archivo = evento.target.files?.[0]
                 evento.target.value = ''
-                subirArchivo(tipo, archivo)
+                subirArchivo(tipo, archivo).catch((error) => {
+                  setErrorGeneral(mensajeDeError(error))
+                })
               }}
               type="file"
             />

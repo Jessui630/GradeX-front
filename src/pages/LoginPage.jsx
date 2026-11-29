@@ -59,7 +59,13 @@ export function LoginPage() {
         contrasena: formulario.contrasena,
       })
       window.sessionStorage.removeItem('gradex-contrasena-actualizada')
-      navigate(destino, { replace: true })
+      try {
+        await navigate(destino, { replace: true })
+      } catch {
+        setErrorGeneral(
+          'Tu sesión se inició correctamente, pero no pudimos completar la navegación. Recarga la página para continuar.',
+        )
+      }
     } catch (error) {
       const campos = erroresDeCampo(error)
       setErrores(campos)

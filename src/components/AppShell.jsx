@@ -13,6 +13,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
+  const [errorNavegacion, setErrorNavegacion] = useState('')
 
   const enlaces = [{ to: '/app', label: 'Resumen', icon: 'home', end: true }]
 
@@ -34,14 +35,22 @@ export function AppShell() {
   enlaces.push({ to: '/app/perfil', label: 'Perfil', icon: 'user' })
 
   async function salir() {
+    if (saliendo) return
     setSaliendo(true)
+    setErrorNavegacion('')
     try {
       await cerrarSesion()
     } catch {
       // La sesión local se limpia aunque el servidor no responda; el usuario vuelve al acceso.
-    } finally {
+    }
+
+    try {
+      await navigate('/login', { replace: true })
+    } catch {
+      setErrorNavegacion(
+        'La sesión se cerró, pero no pudimos completar la navegación. Recarga la página para continuar.',
+      )
       setSaliendo(false)
-      navigate('/login', { replace: true })
     }
   }
 
@@ -112,6 +121,13 @@ export function AppShell() {
         <div className="session-warning" role="status">
           <Icon name="alert" size={18} />
           {errorSesion}
+        </div>
+      ) : null}
+
+      {errorNavegacion ? (
+        <div className="session-warning" role="alert">
+          <Icon name="alert" size={18} />
+          {errorNavegacion}
         </div>
       ) : null}
 

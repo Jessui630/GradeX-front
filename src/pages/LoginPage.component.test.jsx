@@ -61,6 +61,22 @@ describe('LoginPage', () => {
       .toHaveTextContent('El correo o la contraseña no son correctos.')
   })
 
+  it('muestra un mensaje seguro ante un error de red', async () => {
+    const user = userEvent.setup()
+    const iniciarSesion = vi.fn().mockRejectedValue(
+      new ApiError('Failed to fetch', { status: 0 }),
+    )
+    renderWithAuth(<RutasLogin />, { route: '/login', auth: { iniciarSesion } })
+
+    await user.type(screen.getByLabelText('Correo electrónico'), 'usuario@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'Contraseña de prueba 2026')
+    await user.click(screen.getByRole('button', { name: /Entrar a GradeX/ }))
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('No fue posible conectar con el servidor.')
+    expect(screen.getByRole('button', { name: /Entrar a GradeX/ })).toBeEnabled()
+  })
+
   it('redirige al panel si ya existe una sesión', () => {
     renderWithAuth(<RutasLogin />, {
       route: '/login',

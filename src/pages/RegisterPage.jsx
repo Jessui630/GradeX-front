@@ -59,10 +59,16 @@ export function RegisterPage() {
         correo: formulario.correo.trim(),
         contrasena: formulario.contrasena,
       })
-      navigate('/login', {
-        replace: true,
-        state: { registrado: true, correo: formulario.correo.trim() },
-      })
+      try {
+        await navigate('/login', {
+          replace: true,
+          state: { registrado: true, correo: formulario.correo.trim() },
+        })
+      } catch {
+        setErrorGeneral(
+          'La cuenta se creó correctamente, pero no pudimos completar la navegación. Recarga la página para iniciar sesión.',
+        )
+      }
     } catch (error) {
       const campos = erroresDeCampo(error)
       setErrores(campos)

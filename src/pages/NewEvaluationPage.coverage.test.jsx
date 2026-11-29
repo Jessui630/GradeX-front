@@ -330,6 +330,26 @@ describe('NewEvaluationPage · flujos de evaluación', () => {
     expect(screen.getByRole('heading', { name: 'Revisa antes de enviar' })).toBeInTheDocument()
   })
 
+  it('reutiliza la misma clave de idempotencia al reintentar el borrador', async () => {
+    const user = userEvent.setup()
+    renderWithAuth(<NewEvaluationPage />)
+    await seleccionarSneakers(user)
+
+    crearSolicitud.mockRejectedValueOnce(new ApiError('Conflicto', {
+      status: 409,
+      errors: { idCategoria: ['La categoría ya no está disponible.'] },
+    }))
+    await completarProducto(user)
+    expect(await screen.findByText('La categoría ya no está disponible.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Continuar a evidencia/ }))
+    expect(await screen.findByRole('heading', { name: 'Adjunta la evidencia' })).toBeInTheDocument()
+
+    const claves = crearSolicitud.mock.calls.map(([, clave]) => clave)
+    expect(claves).toHaveLength(2)
+    expect(claves[0]).toBe(claves[1])
+  })
+
 })
 
 
