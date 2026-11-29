@@ -16,6 +16,7 @@ export default defineConfig({
         'src/**/*.{js,jsx}',
         'server.mjs',
         'scripts/verify-production-build.mjs',
+        'scripts/validate-lcov.mjs',
       ],
       exclude: [
         'src/**/*.test.*',

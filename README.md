@@ -115,16 +115,17 @@ Las solicitudes usan `credentials: 'include'`. La contraseña nunca se guarda en
 
 ## SonarQube Cloud y cobertura
 
-El repositorio ya está vinculado a SonarQube Cloud (SonarCloud) mediante la integración de GitHub. El análisis automático publica el check `SonarCloud Code Analysis` y el Quality Gate del PR; no se crea una instancia SonarQube Server ni se añaden servicios de pago.
+El repositorio está vinculado a SonarQube Cloud (SonarCloud) mediante la integración de GitHub. La ejecución remota del scanner no forma parte del CI de `push` ni de `pull_request`, no se ha realizado en este cambio y no se declara cobertura importada ni Quality Gate aprobado hasta que un administrador autorice la primera ejecución real.
 
-El análisis automático **no importa cobertura**. `npm run test:coverage` genera un LCOV real en `coverage/lcov.info` y el CI lo publica como artefacto. La importación por CI está preparada pero **no activada**:
+`npm run test:coverage` genera un LCOV real en `coverage/lcov.info` y el CI normal lo publica como artefacto. El workflow manual `.github/workflows/sonar.yml` está endurecido para la futura importación:
 
-- Proyecto SonarCloud `Jessui630_GradeX-front`, organización `jessui630`, rama principal `develop`.
-- `sonar-project.properties` define proyecto, organización, fuentes, pruebas y `sonar.javascript.lcov.reportPaths=coverage/lcov.info`.
-- `.github/workflows/sonar.yml` es manual (`workflow_dispatch`), solo se ejecuta desde `develop` y exige confirmar que Automatic Analysis está desactivado.
-- La autenticación usa `SonarSource/sonarqube-auth-action@v1`: intercambia el token OIDC de GitHub por una credencial temporal. **No se crea ni se almacena un secreto `SONAR_TOKEN`**; la acción entrega la credencial al paso del scanner.
+- Solo admite `workflow_dispatch`. Un paso de guarda siempre se ejecuta y falla si la referencia no es `refs/heads/develop`, si el evento no es manual o si no se marca la confirmación `automatic_analysis_disabled`.
+- Borra `coverage/` antes de las pruebas, ejecuta la suite Vitest completa y valida el LCOV con `node scripts/validate-lcov.mjs`: archivo existente y no vacío, registros `SF`, `DA` y `BRDA`, rutas relativas existentes dentro de la raíz real, líneas instrumentadas reales, al menos una línea cubierta y una ventana máxima de antigüedad.
+- Autentica con `SonarSource/sonarqube-auth-action@v1` mediante OIDC. La organización y el proyecto se verifican después del intercambio; `export-env` es `false` y `SONAR_TOKEN` se inyecta exclusivamente en el paso del scanner. **No se usa `secrets.SONAR_TOKEN` ni se crean tokens permanentes.**
+- Verifica `sonar.projectKey`, `sonar.organization`, `sonar.sources` y `sonar.javascript.lcov.reportPaths=coverage/lcov.info` antes del scanner. `sonar.qualitygate.wait=true` y `sonar.qualitygate.timeout=300` hacen que un Quality Gate en `ERROR`, un fallo de autenticación, un error del scanner o un timeout terminen el job con error, sin `continue-on-error`.
+- No tiene triggers `push`/`pull_request` ni job de despliegue.
 
-Para activarla, un administrador del proyecto debe confirmar que Secretless Analysis está habilitado y el proyecto vinculado, desactivar Automatic Analysis en SonarCloud (Administration → Analysis Method), ejecutar el workflow manual desde `develop` con la confirmación marcada y verificar que el Quality Gate y las medidas de cobertura aparecen. El scanner debe sustituir al análisis automático, no ejecutarse en paralelo. Mientras Automatic Analysis siga activo, no se declara cobertura importada.
+Para activarlo, un administrador debe confirmar que Secretless Analysis está habilitado y el proyecto vinculado, desactivar Automatic Analysis en SonarCloud (Administration → Analysis Method) y ejecutar el workflow manual desde `develop` con la confirmación marcada. Esa primera ejecución autorizada es la única validación real de OIDC, de la importación remota de LCOV y del Quality Gate del 80%; el umbral remoto no se modifica desde este repositorio.
 
 Los E2E usan `sqlcmd` contra `GradeX_IntegrationTests` para preparar roles, especialistas, criterios y un certificado no auténtico, y limpian solicitudes previas antes de ejecutarse. `sprint1-solicitante.spec.js` cubre el flujo base; `sprint2-sprint3.spec.js` cubre asignación, evaluación, evidencia adicional, certificado con QR, Mis certificados y perfil; `certificate-results.spec.js` verifica que un certificado con dictamen `NO_AUTENTICO` no se presente como auténtico. No se ejecutan en el CI hospedado porque requieren SQL Server LocalDB; se ejecutan localmente con `npm run test:e2e`.
 
