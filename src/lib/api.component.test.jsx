@@ -8,10 +8,10 @@ function jsonResponse(payload, status = 200) {
   })
 }
 
-function problemResponse(status, payload) {
+function problemResponse(status, payload, headers = {}) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { 'Content-Type': 'application/problem+json' },
+    headers: { 'Content-Type': 'application/problem+json', ...headers },
   })
 }
 
@@ -106,5 +106,88 @@ describe('cliente HTTP', () => {
       .catch((fallo) => fallo)
     expect(error).toBeInstanceOf(ApiError)
     expect(error.status).toBe(404)
+  })
+
+  it('traduce los estados HTTP sin cuerpo a mensajes seguros', async () => {
+    const casos = [
+      [401, 'El correo o la contraseña no son correctos.'],
+      [403, 'No tienes permisos para realizar esta operación.'],
+      [409, 'El correo ya está registrado.'],
+      [429, 'Demasiadas solicitudes. Espera un momento antes de intentarlo de nuevo.'],
+      [503, 'El servicio no está disponible en este momento. Intenta nuevamente.'],
+      [500, 'Ocurrió un error inesperado. Intenta nuevamente.'],
+      [418, 'No fue posible completar la operación.'],
+    ]
+
+    for (const [status, mensaje] of casos) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })))
+      const error = await apiFetch('/recurso').catch((fallo) => fallo)
+      expect(error).toBeInstanceOf(ApiError)
+      expect(error.status).toBe(status)
+      expect(error.message).toBe(mensaje)
+    }
+  })
+
+  it('conserva Retry-After y los detalles problem+json', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(problemResponse(429, {
+      detail: 'Demasiadas solicitudes.',
+      errors: { correo: ['Espera un momento.'] },
+    }, { 'Retry-After': '12' })))
+    const error = await apiFetch('/recurso').catch((fallo) => fallo)
+    expect(error.status).toBe(429)
+    expect(error.retryAfter).toBe('12')
+    expect(error.errors.correo).toEqual(['Espera un momento.'])
+  })
+
+  it('detecta fallos al preparar CSRF y respuestas no JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(problemResponse(403, {
+      detail: 'CSRF rechazado',
+    })))
+    const csrf = await apiFetch('/perfil', { method: 'PUT', csrf: true })
+      .catch((fallo) => fallo)
+    expect(csrf).toBeInstanceOf(ApiError)
+    expect(csrf.status).toBe(403)
+    expect(csrf.message).toContain('No fue posible preparar una solicitud segura')
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('red caída')))
+    const red = await apiFetch('/perfil', { method: 'PUT', csrf: true }).catch((fallo) => fallo)
+    expect(red.status).toBe(0)
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('texto plano', {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain' },
+    })))
+    await expect(apiFetch('/texto')).resolves.toEqual({ detail: 'texto plano' })
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{invalido', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })))
+    await expect(apiFetch('/json-invalido')).resolves.toBeNull()
+  })
+
+  it('propaga errores de formularios, blobs y abortos sin convertirlos en red', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf' }))
+      .mockResolvedValueOnce(problemResponse(400, { detail: 'Archivo inválido' }))
+      .mockResolvedValueOnce(problemResponse(404, { detail: 'No existe' }))
+      .mockRejectedValueOnce(Object.assign(new Error('abortado'), { name: 'AbortError' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const datos = new FormData()
+    datos.append('Archivo', new Blob(['x']), 'foto.png')
+    const errorSubida = await apiUpload('/solicitudes/1/evidencias', datos)
+      .catch((fallo) => fallo)
+    expect(errorSubida.status).toBe(400)
+    expect(errorSubida.message).toBe('Archivo inválido')
+
+    const errorBlob = await apiBlob('/solicitudes/1/evidencias/2/archivo')
+      .catch((fallo) => fallo)
+    expect(errorBlob.status).toBe(404)
+
+    const abortado = await apiBlob('/solicitudes/1/evidencias/3/archivo')
+      .catch((fallo) => fallo)
+    expect(abortado.name).toBe('AbortError')
+    expect(abortado).not.toBeInstanceOf(ApiError)
   })
 })

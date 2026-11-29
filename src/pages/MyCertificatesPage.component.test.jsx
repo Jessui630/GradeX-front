@@ -72,3 +72,23 @@ describe('MyCertificatesPage', () => {
       .toBeInTheDocument()
   })
 })
+
+  it('muestra valores por defecto y un dictamen desconocido', async () => {
+    listarCertificados.mockResolvedValue([{
+      ...certificado,
+      modelo: null,
+      marca: null,
+      conditionGrade: null,
+      dictamen: 'DESCONOCIDO',
+      especialista: null,
+      especialidad: null,
+    }])
+    renderWithAuth(<MyCertificatesPage />)
+    expect(await screen.findByRole('heading', { name: 'GX-20261125-ABCD1234' }))
+      .toBeInTheDocument()
+    expect(screen.getByText('Sin dictamen')).toBeInTheDocument()
+    expect(screen.getByText('No registrada')).toBeInTheDocument()
+    expect(screen.getByText('No indicado')).toBeInTheDocument()
+    expect(screen.getByText('Sin marca')).toBeInTheDocument()
+    expect(screen.getAllByText('No disponible').length).toBeGreaterThan(0)
+  })
