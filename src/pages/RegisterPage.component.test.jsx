@@ -64,6 +64,22 @@ describe('RegisterPage', () => {
     expect(await screen.findByText('El correo ya está registrado.')).toBeInTheDocument()
   })
 
+  it('muestra un mensaje seguro ante un error de red', async () => {
+    const user = userEvent.setup()
+    const registrar = vi.fn().mockRejectedValue(new ApiError('NetworkError', { status: 0 }))
+    renderWithAuth(<RutasRegistro />, { route: '/registro', auth: { registrar } })
+
+    await user.type(screen.getByLabelText('Nombre completo'), 'Cuenta de prueba')
+    await user.type(screen.getByLabelText('Correo electrónico'), 'cuenta@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'Contraseña de prueba 2026')
+    await user.type(screen.getByLabelText('Confirmar contraseña'), 'Contraseña de prueba 2026')
+    await user.click(screen.getByRole('button', { name: /Crear cuenta/ }))
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('No fue posible conectar con el servidor.')
+    expect(screen.getByRole('button', { name: /Crear cuenta/ })).toBeEnabled()
+  })
+
   it('redirige si ya hay sesión', () => {
     renderWithAuth(<RutasRegistro />, {
       route: '/registro',

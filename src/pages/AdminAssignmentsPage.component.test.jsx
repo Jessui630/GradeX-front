@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AdminAssignmentsPage } from './AdminAssignmentsPage'
 import {
@@ -232,6 +232,22 @@ describe('AdminAssignmentsPage', () => {
       especialista: 'Especialista compatible',
     })
     expect(await screen.findByText(/Solicitud asignada a Especialista compatible/)).toBeInTheDocument()
+  })
+
+  it('ignora el detalle que resuelve después del desmontaje', async () => {
+    let resolverDetalle
+    obtenerSolicitudAsignacion.mockReturnValueOnce(new Promise((resolve) => {
+      resolverDetalle = resolve
+    }))
+
+    const { unmount } = renderWithAuth(<AdminAssignmentsPage />)
+    await screen.findByText('SOL-5')
+    await waitFor(() => expect(obtenerSolicitudAsignacion).toHaveBeenCalled())
+    unmount()
+
+    resolverDetalle(detalle)
+    await Promise.resolve()
+    await Promise.resolve()
   })
 })
 
