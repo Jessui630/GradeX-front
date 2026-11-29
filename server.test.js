@@ -12,11 +12,15 @@ const backup = path.resolve('dist.__coverage_backup')
 let hadDist = false
 let server
 let upstream
+let attacker
 let baseUrl
 let upstreamUrl
+let attackerUrl
 let upstreamRequests = []
+let attackerRequests = []
 let createGradeXServer
 let securityHeaders
+let buildApiRequestPath
 
 function listen(instance) {
   return new Promise((resolve, reject) => {
@@ -32,14 +36,15 @@ function close(instance) {
   })
 }
 
-function rawRequest(targetPath) {
+function rawRequest(targetPath, options = {}) {
   return new Promise((resolve, reject) => {
     const request = httpRequest(
       {
         hostname: '127.0.0.1',
         port: new URL(baseUrl).port,
         path: targetPath,
-        method: 'GET',
+        method: options.method ?? 'GET',
+        headers: options.headers,
       },
       (response) => {
         let body = ''
@@ -51,7 +56,7 @@ function rawRequest(targetPath) {
       },
     )
     request.on('error', reject)
-    request.end()
+    request.end(options.body)
   })
 }
 
@@ -110,8 +115,23 @@ beforeAll(async () => {
   })
   const upstreamPort = await listen(upstream)
   upstreamUrl = `http://127.0.0.1:${upstreamPort}`
+
+  attacker = createServer((request, response) => {
+    attackerRequests.push({
+      method: request.method,
+      url: request.url,
+      headers: request.headers,
+    })
+    response.writeHead(200, { 'Content-Type': 'application/json' })
+    response.end(JSON.stringify({ attacker: true }))
+  })
+  const attackerPort = await listen(attacker)
+  attackerUrl = `http://127.0.0.1:${attackerPort}`
+
   process.env.BACKEND_ORIGIN = upstreamUrl
-  ;({ createGradeXServer, securityHeaders } = await import('./server.mjs'))
+  ;({ createGradeXServer, securityHeaders, buildApiRequestPath } = await import(
+    './server.mjs'
+  ))
 
   server = createGradeXServer()
   const port = await listen(server)
@@ -121,6 +141,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await close(server)
   await close(upstream)
+  await close(attacker)
   if (hadDist) {
     await rm(root, { recursive: true, force: true })
     await rename(backup, root)
@@ -206,10 +227,156 @@ describe('servidor Node de producción', () => {
     assert.equal(postBody.body, JSON.stringify({ producto: 'GradeX' }))
   })
 
+  it('reenvía método, cuerpo, query, credenciales y cabeceras legítimas al backend fijo', async () => {
+    const before = upstreamRequests.length
+    const idempotencyKey = '11111111-1111-4111-8111-111111111111'
+    const response = await rawRequest('/api/echo?uno=1&dos=a%20b', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer sintetico',
+        Cookie: 'sesion=abc; csrf=def',
+        'X-CSRF-Token': 'csrf-sintetico',
+        'Idempotency-Key': idempotencyKey,
+        'X-Client-Trace': 'traza-sintetica',
+      },
+      body: JSON.stringify({ producto: 'GradeX' }),
+    })
+
+    expect(response.status).toBe(200)
+    const body = JSON.parse(response.body)
+    expect(body.method).toBe('POST')
+    expect(body.url).toBe('/api/echo?uno=1&dos=a%20b')
+    expect(body.body).toBe(JSON.stringify({ producto: 'GradeX' }))
+
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(before + 1)
+    expect(received.headers.host).toBe(new URL(upstreamUrl).host)
+    expect(received.headers.authorization).toBe('Bearer sintetico')
+    expect(received.headers.cookie).toBe('sesion=abc; csrf=def')
+    expect(received.headers['x-csrf-token']).toBe('csrf-sintetico')
+    expect(received.headers['idempotency-key']).toBe(idempotencyKey)
+    expect(received.headers['x-client-trace']).toBe('traza-sintetica')
+  })
+
+  it('no permite que cabeceras del cliente cambien host, protocolo ni ruta', async () => {
+    const beforeUpstream = upstreamRequests.length
+    const beforeAttacker = attackerRequests.length
+    const hostAtacante = `127.0.0.1:${new URL(attackerUrl).port}`
+    const response = await rawRequest('/api/echo?origen=cliente', {
+      headers: {
+        Host: hostAtacante,
+        'X-Forwarded-Host': 'attacker.example',
+        'X-Forwarded-Proto': 'http',
+        'X-Forwarded-Port': '80',
+        'X-Forwarded-For': '6.6.6.6',
+        Forwarded: 'host=attacker.example;proto=http',
+        'X-Original-URL': '/administracion',
+        'X-Rewrite-URL': '/administracion',
+        'X-HTTP-Method-Override': 'DELETE',
+        'X-Real-IP': '6.6.6.6',
+        Authorization: 'Bearer solo-backend',
+        Cookie: 'sesion=abc',
+      },
+    })
+
+    expect(response.status).toBe(200)
+    const body = JSON.parse(response.body)
+    expect(body.method).toBe('GET')
+    expect(body.url).toBe('/api/echo?origen=cliente')
+
+    const received = upstreamRequests.at(-1)
+    expect(upstreamRequests.length).toBe(beforeUpstream + 1)
+    expect(received.headers.host).toBe(new URL(upstreamUrl).host)
+    expect(received.headers['x-forwarded-proto']).toBe('https')
+    expect(received.headers['x-forwarded-for']).toMatch(/127\.0\.0\.1/)
+    expect(received.headers['x-forwarded-host']).toBe(hostAtacante)
+    expect(received.headers.forwarded).toBeUndefined()
+    expect(received.headers['x-original-url']).toBeUndefined()
+    expect(received.headers['x-rewrite-url']).toBeUndefined()
+    expect(received.headers['x-http-method-override']).toBeUndefined()
+    expect(received.headers['x-real-ip']).toBeUndefined()
+    expect(attackerRequests.length).toBe(beforeAttacker)
+  })
+
+  it('rechaza rutas API ambiguas sin contactar al backend', async () => {
+    const beforeUpstream = upstreamRequests.length
+    const beforeAttacker = attackerRequests.length
+    const invalidas = [
+      '/api/%2f..%2fadministracion',
+      '/api/%5c..%5cadministracion',
+      '/api/%00',
+      '/api/..%2fpackage.json',
+      '/api/%2e%2e/package.json',
+      '/api/echo%0d%0aHost:%20attacker.example',
+      '/api/echo#fragmento',
+      `/api/${String.fromCharCode(92)}..${String.fromCharCode(92)}package.json`,
+    ]
+
+    for (const target of invalidas) {
+      const response = await rawRequest(target)
+      expect(response.status, target).toBe(400)
+    }
+
+    expect(upstreamRequests.length).toBe(beforeUpstream)
+    expect(attackerRequests.length).toBe(beforeAttacker)
+  })
+
+  it('no contacta destinos alternativos aunque la solicitud incluya credenciales', async () => {
+    const beforeUpstream = upstreamRequests.length
+    const beforeAttacker = attackerRequests.length
+    const attackerPort = new URL(attackerUrl).port
+    const destinos = [
+      `http://127.0.0.1:${attackerPort}/api/echo`,
+      `//127.0.0.1:${attackerPort}/api/echo`,
+      `http://localhost:${attackerPort}/api/echo`,
+    ]
+
+    for (const target of destinos) {
+      const response = await rawRequest(target, {
+        headers: {
+          Authorization: 'Bearer sintetico',
+          Cookie: 'sesion=abc',
+        },
+      })
+      expect(response.status, target).toBe(400)
+    }
+
+    expect(attackerRequests.length).toBe(beforeAttacker)
+    expect(upstreamRequests.length).toBe(beforeUpstream)
+  })
+
+  it('normaliza solo rutas API y conserva la query string', () => {
+    expect(buildApiRequestPath('/api')).toBe('/api')
+    expect(buildApiRequestPath('/api/')).toBe('/api/')
+    expect(buildApiRequestPath('/api/echo?uno=1&dos=a%20b')).toBe(
+      '/api/echo?uno=1&dos=a%20b',
+    )
+    expect(buildApiRequestPath('/api/../package.json')).toBeNull()
+    expect(buildApiRequestPath('/api/%2e%2e/package.json')).toBeNull()
+    expect(buildApiRequestPath('/api/%2fadministracion')).toBeNull()
+    expect(buildApiRequestPath('/api/%5cadministracion')).toBeNull()
+    expect(buildApiRequestPath('/api/echo#fragmento')).toBeNull()
+    expect(buildApiRequestPath('http://example.com/api/echo')).toBeNull()
+    expect(buildApiRequestPath('//example.com/api/echo')).toBeNull()
+    expect(
+      buildApiRequestPath(
+        `/api/${String.fromCharCode(92)}..${String.fromCharCode(92)}package.json`,
+      ),
+    ).toBeNull()
+    expect(buildApiRequestPath(`/api/${String.fromCharCode(0)}`)).toBeNull()
+    expect(buildApiRequestPath()).toBeNull()
+  })
+
   it('no sigue redirecciones del backend ni cambia el destino', async () => {
+    const beforeUpstream = upstreamRequests.length
+    const beforeAttacker = attackerRequests.length
     const response = await fetch(`${baseUrl}/api/redirect`, { redirect: 'manual' })
     assert.equal(response.status, 302)
     assert.equal(response.headers.get('location'), 'http://example.com/destino')
+    expect(upstreamRequests.length).toBe(beforeUpstream + 1)
+    expect(upstreamRequests.at(-1).url).toBe('/api/redirect')
+    expect(attackerRequests.length).toBe(beforeAttacker)
   })
 
   it('rechaza rutas que intentan cambiar el origen o salir del prefijo API', async () => {

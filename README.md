@@ -65,10 +65,19 @@ La navegación del solicitante se limita a Resumen, Nueva evaluación, Mis solic
 
 ## Servidor de producción Node 24
 
-`server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). El proxy fija el origen configurado, rechaza destinos absolutos o protocol-relative y no sigue redirecciones. `BACKEND_ORIGIN` debe usar HTTPS fuera de loopback; HTTP solo se admite para un backend local de desarrollo. Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
+`server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). La conexión saliente se construye únicamente con el protocolo, hostname y puerto validados de `BACKEND_ORIGIN`; la solicitud del cliente solo aporta método, ruta API, query string, cuerpo y cabeceras legítimas. El proxy rechaza destinos absolutos, protocol-relative, rutas fuera de `/api`, separadores codificados y no sigue redirecciones. `BACKEND_ORIGIN` debe usar HTTPS fuera de loopback. HTTP solo se admite en loopback con `NODE_ENV=development` o `NODE_ENV=test`; producción, un entorno desconocido o la ausencia de `NODE_ENV` rechazan HTTP, incluso en loopback. Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
 
 ```powershell
 $env:BACKEND_ORIGIN = 'https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net'
+$env:PORT = '8080'
+node server.mjs
+```
+
+Para un backend HTTP local de desarrollo:
+
+```powershell
+$env:NODE_ENV = 'development'
+$env:BACKEND_ORIGIN = 'http://127.0.0.1:5048'
 $env:PORT = '8080'
 node server.mjs
 ```
