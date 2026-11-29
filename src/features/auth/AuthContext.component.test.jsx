@@ -35,7 +35,7 @@ function Consumidor() {
       <button onClick={() => login({ correo: 'nuevo@example.com', contrasena: 'x' })}>
         iniciar
       </button>
-      <button onClick={() => logout()}>cerrar</button>
+      <button onClick={() => logout().catch(() => {})}>cerrar</button>
       <button onClick={() => refrescarSesion()}>refrescar</button>
     </div>
   )
@@ -82,4 +82,19 @@ describe('AuthProvider', () => {
     render(<AuthProvider><Consumidor /></AuthProvider>)
     expect(await screen.findByText('Servicio no disponible')).toBeInTheDocument()
   })
+})
+
+it('refresca la sesión y limpia el usuario aunque el cierre falle', async () => {
+  const user = userEvent.setup()
+  cerrarSesion.mockRejectedValue(new Error('servidor caído'))
+  obtenerSesionActual
+    .mockResolvedValueOnce({ idUsuario: 1, nombreCompleto: 'Sesión inicial', roles: ['Solicitante'] })
+    .mockResolvedValueOnce({ idUsuario: 1, nombreCompleto: 'Sesión refrescada', roles: ['Solicitante'] })
+  render(<AuthProvider><Consumidor /></AuthProvider>)
+
+  expect(await screen.findByText('Sesión inicial')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'refrescar' }))
+  expect(await screen.findByText('Sesión refrescada')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'cerrar' }))
+  expect(await screen.findByText('sin sesión')).toBeInTheDocument()
 })

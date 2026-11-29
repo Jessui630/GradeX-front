@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react'
 import { WorkspaceHome } from './WorkspaceHome'
 import { listarSolicitudes } from '../features/solicitudes/solicitudes.api'
 import { renderWithAuth } from '../testing/renderWithAuth'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('../features/solicitudes/solicitudes.api', () => ({
   listarSolicitudes: vi.fn(),
@@ -45,5 +46,42 @@ describe('WorkspaceHome', () => {
 
     expect(screen.getByRole('link', { name: /Panel administrativo/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Notificaciones/ })).toBeInTheDocument()
+  })
+
+  it('muestra el error, reintenta y lista las solicitudes recientes', async () => {
+    const user = userEvent.setup()
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    listarSolicitudes.mockRejectedValueOnce(new Error('fallo de red'))
+    renderWithAuth(<WorkspaceHome />, {
+      usuario: { idUsuario: 1, nombreCompleto: 'Ana Pérez', roles: ['Solicitante'] },
+    })
+    expect(await screen.findByText('No pudimos cargar tus solicitudes')).toBeInTheDocument()
+
+    listarSolicitudes.mockResolvedValueOnce({
+      elementos: [{
+        idSolicitud: 5,
+        folio: 'SOL-5',
+        nombreProducto: 'Producto',
+        categoria: 'Sneakers',
+        estadoCodigo: 'BORRADOR',
+        estadoNombre: 'Borrador',
+        fechaSolicitud: '2026-11-25T01:00:00Z',
+        accionPendiente: 'Continuar borrador',
+      }],
+      pagina: 1,
+      tamanoPagina: 3,
+      total: 1,
+    })
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('SOL-5')).toBeInTheDocument()
+    expect(screen.getByText('Producto')).toBeInTheDocument()
+    errorSpy.mockRestore()
+  })
+
+  it('muestra el estado de cuenta sin módulos para roles no reconocidos', () => {
+    renderWithAuth(<WorkspaceHome />, {
+      usuario: { idUsuario: 4, nombreCompleto: 'Invitado', roles: [] },
+    })
+    expect(screen.getByText('Tu cuenta está lista')).toBeInTheDocument()
   })
 })

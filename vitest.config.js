@@ -12,7 +12,11 @@ export default defineConfig({
       all: true,
       reportsDirectory: 'coverage',
       reporter: ['text', 'lcov', 'json-summary'],
-      include: ['src/**/*.{js,jsx}'],
+      include: [
+        'src/**/*.{js,jsx}',
+        'server.mjs',
+        'scripts/verify-production-build.mjs',
+      ],
       exclude: [
         'src/**/*.test.*',
         'src/testing/**',

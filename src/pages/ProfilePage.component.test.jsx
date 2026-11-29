@@ -8,6 +8,7 @@ import {
   cambiarContrasena,
   obtenerPerfil,
 } from '../features/perfil/perfil.api'
+import { ApiError } from '../lib/ApiError'
 import { renderWithAuth } from '../testing/renderWithAuth'
 
 vi.mock('../features/perfil/perfil.api', () => ({
@@ -105,6 +106,65 @@ describe('ProfilePage', () => {
       contrasenaActual: 'Actual segura 2026!',
       contrasenaNueva: 'Nueva segura 2026!',
     })
+    expect(cerrarSesion).toHaveBeenCalled()
+    expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
+  })
+
+  it('muestra el error de carga y usa los datos de la sesión como respaldo', async () => {
+    obtenerPerfil.mockRejectedValueOnce(new ApiError('Perfil no disponible', { status: 503 }))
+    renderWithAuth(<RutasPerfil />, {
+      route: '/app/perfil',
+      usuario: perfil,
+    })
+
+    expect(await screen.findByText('Perfil no disponible')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Perfil' })).toBeInTheDocument()
+    expect(screen.getAllByText('Usuario de prueba').length).toBeGreaterThan(0)
+  })
+
+  it('muestra errores de validación del perfil y del servidor', async () => {
+    const user = userEvent.setup()
+    actualizarPerfil.mockRejectedValueOnce(new ApiError('Conflicto', {
+      status: 409,
+      errors: { nombreCompleto: ['El nombre ya está en uso.'] },
+    }))
+    renderWithAuth(<RutasPerfil />, {
+      route: '/app/perfil',
+      usuario: perfil,
+      auth: { refrescarSesion: vi.fn().mockResolvedValue({}) },
+    })
+    await screen.findByRole('heading', { name: 'Perfil' })
+    await user.clear(screen.getByLabelText('Nombre completo'))
+    await user.type(screen.getByLabelText('Nombre completo'), 'Nombre inválido')
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+    expect(await screen.findByText('El nombre ya está en uso.')).toBeInTheDocument()
+
+    actualizarPerfil.mockRejectedValueOnce(new ApiError('Servicio caído', { status: 503 }))
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+    expect(await screen.findByText('Servicio caído')).toBeInTheDocument()
+  })
+
+  it('muestra el error de contraseña y navega aunque falle el cierre de sesión', async () => {
+    const user = userEvent.setup()
+    cambiarContrasena.mockRejectedValueOnce(new ApiError('Contraseña incorrecta', {
+      status: 409,
+      errors: { contrasenaActual: ['La contraseña actual no coincide.'] },
+    }))
+    const cerrarSesion = vi.fn().mockRejectedValue(new Error('sin red'))
+    renderWithAuth(<RutasPerfil />, {
+      route: '/app/perfil',
+      usuario: perfil,
+      auth: { cerrarSesion },
+    })
+    await screen.findByRole('heading', { name: 'Perfil' })
+    await user.type(screen.getByLabelText('Contraseña actual'), 'Actual segura 2026!')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'Nueva segura 2026!')
+    await user.type(screen.getByLabelText('Confirmar nueva contraseña'), 'Nueva segura 2026!')
+    await user.click(screen.getByRole('button', { name: /Actualizar contraseña/ }))
+    expect(await screen.findByText('La contraseña actual no coincide.')).toBeInTheDocument()
+
+    cambiarContrasena.mockResolvedValueOnce(null)
+    await user.click(screen.getByRole('button', { name: /Actualizar contraseña/ }))
     expect(cerrarSesion).toHaveBeenCalled()
     expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
   })

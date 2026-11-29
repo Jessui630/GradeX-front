@@ -7,6 +7,7 @@ import {
   verificarCertificado,
   verificarCertificadoPorNumero,
 } from '../features/certificados/certificados.api'
+import { ApiError } from '../lib/ApiError'
 import { renderWithAuth } from '../testing/renderWithAuth'
 
 vi.mock('../features/certificados/certificados.api', () => ({
@@ -78,3 +79,51 @@ describe('VerifyCertificatePage', () => {
     )
   })
 })
+
+  it('verifica un GUID, muestra vencimiento y usa valores por defecto', async () => {
+    verificarCertificado.mockResolvedValue({
+      ...publico,
+      modelo: null,
+      marca: null,
+      conditionGrade: null,
+      fechaVencimiento: '2026-12-25T01:00:00Z',
+      especialista: null,
+      especialidad: null,
+    })
+    const user = userEvent.setup()
+    renderWithAuth(<VerifyCertificatePage />, { route: '/verificar' })
+    await user.type(
+      screen.getByLabelText('Número o código'),
+      '7a8ea714-73cc-435a-9ea8-6bb99e66dc18',
+    )
+    await user.click(screen.getByRole('button', { name: /Verificar/ }))
+    expect(verificarCertificado).toHaveBeenCalledWith('7a8ea714-73cc-435a-9ea8-6bb99e66dc18')
+    expect(await screen.findByRole('heading', { name: publico.numeroCertificado }))
+      .toBeInTheDocument()
+    expect(screen.getByText('No indicado')).toBeInTheDocument()
+    expect(screen.getByText('Sin marca')).toBeInTheDocument()
+    expect(screen.getByText('No registrada')).toBeInTheDocument()
+    expect(screen.getByText(/vence/)).toBeInTheDocument()
+    expect(screen.getAllByText('No disponible').length).toBeGreaterThan(0)
+  })
+
+  it('muestra errores de búsqueda manual y de carga automática', async () => {
+    const user = userEvent.setup()
+    verificarCertificadoPorNumero.mockRejectedValueOnce(new ApiError('Certificado no encontrado', {
+      status: 404,
+    }))
+    const manual = renderWithAuth(<VerifyCertificatePage />, { route: '/verificar' })
+    await user.type(screen.getByLabelText('Número o código'), 'GX-INEXISTENTE')
+    await user.click(screen.getByRole('button', { name: /Verificar/ }))
+    expect(await screen.findByText('Certificado no encontrado')).toBeInTheDocument()
+    manual.unmount()
+
+    verificarCertificado.mockRejectedValueOnce(new ApiError('Enlace inválido', { status: 409 }))
+    renderWithAuth(
+      <Routes>
+        <Route element={<VerifyCertificatePage />} path="/verificar/:token" />
+      </Routes>,
+      { route: '/verificar/token-invalido' },
+    )
+    expect(await screen.findByText('Enlace inválido')).toBeInTheDocument()
+  })

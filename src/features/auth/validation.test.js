@@ -1,4 +1,4 @@
-import { it } from 'vitest'
+import { expect, it } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   normalizarNfc,
@@ -49,4 +49,35 @@ it('login exige correo y contraseña', () => {
   const errores = validarInicioSesion({ correo: '', contrasena: '' })
   assert.ok(errores.correo)
   assert.ok(errores.contrasena)
+})
+
+
+it('cubre límites y errores de confirmación', () => {
+  expect(validarNombre('x'.repeat(151))).toMatch(/hasta 150/)
+  expect(validarCorreo('x'.repeat(255))).toBe('El correo es demasiado largo.')
+  expect(validarCorreo('sin-arroba')).toMatch(/válido/)
+  expect(validarContrasena('x'.repeat(129))).toMatch(/hasta 128/)
+  expect(validarContrasena('x'.repeat(14))).toMatch(/al menos 15/)
+  expect(validarContrasena('x'.repeat(15) + '\u0001')).toBe('La contraseña contiene caracteres no permitidos.')
+  expect(validarRegistro({
+    nombreCompleto: 'Nombre',
+    correo: 'correo@example.com',
+    contrasena: 'Contraseña de prueba 2026',
+    confirmacion: 'Otra contraseña 2026',
+  })).toEqual({ confirmacion: 'Las contraseñas no coinciden.' })
+  expect(validarRegistro({
+    nombreCompleto: '',
+    correo: '',
+    contrasena: '',
+    confirmacion: '',
+  })).toEqual({
+    nombreCompleto: 'Escribe tu nombre completo.',
+    correo: 'Escribe tu correo electrónico.',
+    contrasena: 'Escribe una contraseña.',
+    confirmacion: 'Confirma tu contraseña.',
+  })
+  expect(validarInicioSesion({ correo: '', contrasena: '' })).toEqual({
+    correo: 'Escribe tu correo electrónico.',
+    contrasena: 'Escribe tu contraseña.',
+  })
 })

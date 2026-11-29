@@ -1,0 +1,83 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import process from 'node:process'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const script = path.resolve(process.cwd(), 'scripts', 'verify-production-build.mjs')
+let directorio
+let argvOriginal
+let exitOriginal
+
+async function crearBuildValido() {
+  directorio = await mkdtemp(path.join(os.tmpdir(), 'gradex-build-'))
+  await mkdir(path.join(directorio, 'assets'), { recursive: true })
+  await writeFile(
+    path.join(directorio, 'index.html'),
+    '<!doctype html><html><body><div id="root"></div><script src="/assets/index.js"></script><link rel="stylesheet" href="/assets/index.css"></body></html>',
+  )
+  await writeFile(
+    path.join(directorio, 'assets', 'index.js'),
+    'Decide con criterio Inicia sesión Crear cuenta Mis solicitudes Nueva evaluación Perfil',
+  )
+  await writeFile(path.join(directorio, 'assets', 'index.css'), 'body{margin:0}')
+  await writeFile(path.join(directorio, 'sw.js'), 'self.addEventListener("fetch", () => {})')
+  await writeFile(path.join(directorio, 'manifest.webmanifest'), '{"name":"GradeX"}')
+}
+
+async function importarScript(sufijo) {
+  return import(`${pathToFileURL(script).href}?caso=${sufijo}`)
+}
+
+describe('scripts/verify-production-build.mjs', () => {
+  beforeEach(() => {
+    argvOriginal = [...process.argv]
+    exitOriginal = process.exit
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(process, 'exit').mockImplementation((codigo) => {
+      throw new Error(`exit-${codigo}`)
+    })
+  })
+
+  afterEach(async () => {
+    process.argv = argvOriginal
+    process.exit = exitOriginal
+    vi.restoreAllMocks()
+    if (directorio) await rm(directorio, { recursive: true, force: true })
+    directorio = undefined
+  })
+
+  it('acepta un build con React, assets, PWA y manifest válido', async () => {
+    await crearBuildValido()
+    process.argv = [...argvOriginal.slice(0, 2), directorio]
+
+    await expect(importarScript('valido')).resolves.toBeDefined()
+    expect(process.exit).not.toHaveBeenCalled()
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Build de producción verificado'))
+  })
+
+  it('rechaza un build vacío sin index, assets ni service worker', async () => {
+    directorio = await mkdtemp(path.join(os.tmpdir(), 'gradex-build-vacio-'))
+    process.argv = [...argvOriginal.slice(0, 2), directorio]
+
+    await expect(importarScript('vacio')).rejects.toThrow('exit-1')
+    expect(process.exit).toHaveBeenCalledWith(1)
+    expect(console.error).toHaveBeenCalledWith('Verificación del build de producción falló:')
+  })
+
+  it('rechaza un manifest inválido y un bundle sin las pantallas requeridas', async () => {
+    await crearBuildValido()
+    await writeFile(path.join(directorio, 'manifest.webmanifest'), '{invalido')
+    await writeFile(path.join(directorio, 'assets', 'index.js'), 'bundle mínimo')
+    process.argv = [...argvOriginal.slice(0, 2), directorio]
+
+    await expect(importarScript('manifest')).rejects.toThrow('exit-1')
+    const errores = console.error.mock.calls.flat().join('\n')
+    expect(errores).toContain('El manifest PWA no contiene JSON válido.')
+    expect(errores).toContain('El bundle no contiene la pantalla real esperada')
+  })
+})
+
