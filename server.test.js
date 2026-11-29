@@ -1,10 +1,11 @@
 // @vitest-environment node
 import assert from 'node:assert/strict'
-import { afterAll, beforeAll, describe, it } from 'vitest'
-import { createServer } from 'node:http'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createServer, request as httpRequest } from 'node:http'
 import process from 'node:process'
 import { mkdir, rename, rm, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const root = path.resolve('dist')
 const backup = path.resolve('dist.__coverage_backup')
@@ -28,6 +29,29 @@ function close(instance) {
   return new Promise((resolve) => {
     if (!instance?.listening) return resolve()
     instance.close(() => resolve())
+  })
+}
+
+function rawRequest(targetPath) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      {
+        hostname: '127.0.0.1',
+        port: new URL(baseUrl).port,
+        path: targetPath,
+        method: 'GET',
+      },
+      (response) => {
+        let body = ''
+        response.on('data', (chunk) => { body += chunk })
+        response.on('end', () => resolve({
+          status: response.statusCode,
+          body,
+        }))
+      },
+    )
+    request.on('error', reject)
+    request.end()
   })
 }
 
@@ -69,6 +93,11 @@ beforeAll(async () => {
       if (request.url === '/api/error') {
         response.writeHead(503, { 'Content-Type': 'application/json' })
         response.end(JSON.stringify({ upstream: 'error' }))
+        return
+      }
+      if (request.url === '/api/redirect') {
+        response.writeHead(302, { Location: 'http://example.com/destino' })
+        response.end()
         return
       }
       response.writeHead(200, { 'Content-Type': 'application/json', 'X-Upstream': 'yes' })
@@ -175,6 +204,82 @@ describe('servidor Node de producción', () => {
     const postBody = await post.json()
     assert.equal(postBody.method, 'POST')
     assert.equal(postBody.body, JSON.stringify({ producto: 'GradeX' }))
+  })
+
+  it('no sigue redirecciones del backend ni cambia el destino', async () => {
+    const response = await fetch(`${baseUrl}/api/redirect`, { redirect: 'manual' })
+    assert.equal(response.status, 302)
+    assert.equal(response.headers.get('location'), 'http://example.com/destino')
+  })
+
+  it('rechaza rutas que intentan cambiar el origen o salir del prefijo API', async () => {
+    const before = upstreamRequests.length
+    const traversal = await rawRequest('/api/../package.json')
+    assert.equal(traversal.status, 400)
+    const encodedTraversal = await rawRequest('/api/%2e%2e/package.json')
+    assert.equal(encodedTraversal.status, 400)
+
+    const absolute = await rawRequest('http://example.com/api/echo')
+    const protocolRelative = await rawRequest('//example.com/api/echo')
+    assert.equal(absolute.status, 400)
+    assert.equal(protocolRelative.status, 400)
+    assert.equal(upstreamRequests.length, before)
+  })
+
+  it('acepta BACKEND_ORIGIN loopback con barras finales', async () => {
+    const original = process.env.BACKEND_ORIGIN
+    process.env.BACKEND_ORIGIN = `${upstreamUrl}///`
+    try {
+      const { createGradeXServer: createWithSlashes } = await import(
+        `${pathToFileURL(path.resolve('server.mjs')).href}?slashes=${Date.now()}`
+      )
+      const instance = createWithSlashes()
+      const port = await listen(instance)
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/api/echo`)
+        assert.equal(response.status, 200)
+        assert.equal((await response.json()).url, '/api/echo')
+      } finally {
+        await close(instance)
+      }
+    } finally {
+      process.env.BACKEND_ORIGIN = original
+    }
+  })
+
+  it('rechaza BACKEND_ORIGIN HTTP fuera de loopback', async () => {
+    const original = process.env.BACKEND_ORIGIN
+    process.env.BACKEND_ORIGIN = 'http://example.com'
+    try {
+      await expect(
+        import(
+          `${pathToFileURL(path.resolve('server.mjs')).href}?inseguro=${Date.now()}`
+        ),
+      ).rejects.toThrow(/https fuera de localhost\/loopback/)
+    } finally {
+      process.env.BACKEND_ORIGIN = original
+    }
+  })
+
+  it('rechaza esquemas, credenciales y query no permitidos en BACKEND_ORIGIN', async () => {
+    const original = process.env.BACKEND_ORIGIN
+    const invalidOrigins = [
+      'ftp://example.com',
+      'https://usuario:clave@example.com',
+      'https://example.com/api?destino=otro',
+    ]
+    try {
+      for (const [index, origin] of invalidOrigins.entries()) {
+        process.env.BACKEND_ORIGIN = origin
+        await expect(
+          import(
+            `${pathToFileURL(path.resolve('server.mjs')).href}?invalido=${index}-${Date.now()}`
+          ),
+        ).rejects.toThrow()
+      }
+    } finally {
+      process.env.BACKEND_ORIGIN = original
+    }
   })
 
   it('propaga respuestas de error y devuelve 503 cuando el backend no está disponible', async () => {

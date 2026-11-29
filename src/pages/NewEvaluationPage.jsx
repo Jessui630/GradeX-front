@@ -14,6 +14,7 @@ import {
   subirEvidencia,
 } from '../features/solicitudes/solicitudes.api'
 import { erroresDeCampo, mensajeDeError } from '../lib/errors'
+import { claveIdempotencia } from '../lib/idempotencia'
 
 const PASOS = ['Categoría', 'Producto', 'Evidencia', 'Revisión']
 const MAX_ARCHIVO = 8 * 1024 * 1024
@@ -28,11 +29,6 @@ const CAMPOS = [
   { clave: 'accesorios', campo: 'ACCESORIOS', etiqueta: 'Accesorios', max: 500 },
   { clave: 'descripcion', campo: 'DESCRIPCION', etiqueta: 'Descripción', max: 1000, multilinea: true },
 ]
-
-function claveIdempotencia() {
-  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
 
 function validarProducto(formulario, requisitos, marcas) {
   const errores = {}

@@ -6,18 +6,45 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'dist')
-const backendOrigin = (process.env.BACKEND_ORIGIN ??
-  'https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net').replace(/\/+$/, '')
-const backendUrl = new URL(backendOrigin)
-const backendRequest =
-  backendUrl.protocol === 'https:'
-    ? httpsRequest
-    : backendUrl.protocol === 'http:'
-      ? httpRequest
-      : null
-if (!backendRequest) {
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+
+function trimTrailingSlashes(value) {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
+  return value.slice(0, end)
+}
+
+const backendOrigin = trimTrailingSlashes(
+  process.env.BACKEND_ORIGIN ??
+    'https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net',
+)
+
+let backendUrl
+try {
+  backendUrl = new URL(backendOrigin)
+} catch {
+  throw new Error(`BACKEND_ORIGIN no es una URL válida: ${backendOrigin}`)
+}
+if (backendUrl.protocol !== 'https:' && backendUrl.protocol !== 'http:') {
   throw new Error(`BACKEND_ORIGIN debe usar http o https: ${backendOrigin}`)
 }
+if (backendUrl.username || backendUrl.password) {
+  throw new Error('BACKEND_ORIGIN no debe incluir credenciales embebidas.')
+}
+if (backendUrl.search || backendUrl.hash) {
+  throw new Error('BACKEND_ORIGIN no debe incluir query string ni fragmento.')
+}
+if (
+  backendUrl.protocol === 'http:' &&
+  !LOOPBACK_HOSTS.has(backendUrl.hostname.toLowerCase())
+) {
+  throw new Error(
+    'BACKEND_ORIGIN debe usar https fuera de localhost/loopback.',
+  )
+}
+
+const backendRequest =
+  backendUrl.protocol === 'https:' ? httpsRequest : httpRequest
 const port = Number(process.env.PORT ?? 8080)
 
 const mime = new Map([
@@ -59,11 +86,30 @@ function sendJson(response, status, payload) {
   response.end(body)
 }
 
-function proxy(request, response) {
-  let target
+function backendTarget(requestUrl) {
+  if (
+    typeof requestUrl !== 'string' ||
+    !requestUrl.startsWith('/api') ||
+    requestUrl.startsWith('//')
+  ) {
+    return null
+  }
+
   try {
-    target = new URL(request.url, backendOrigin)
+    const target = new URL(requestUrl, backendUrl.origin)
+    if (target.origin !== backendUrl.origin) return null
+    if (target.pathname !== '/api' && !target.pathname.startsWith('/api/')) {
+      return null
+    }
+    return target
   } catch {
+    return null
+  }
+}
+
+function proxy(request, response) {
+  const target = backendTarget(request.url)
+  if (!target) {
     sendJson(response, 400, {
       title: 'Solicitud inválida',
       status: 400,
@@ -134,7 +180,7 @@ async function serveStatic(request, response) {
     return
   }
 
-  const url = new URL(request.url ?? '/', 'http://gradex.local')
+  const url = new URL(request.url ?? '/', 'https://gradex.local')
   const candidate = safePath(url.pathname)
   if (candidate === null) {
     response.writeHead(404, securityHeaders)
@@ -190,7 +236,17 @@ async function serveStatic(request, response) {
 
 export function createGradeXServer() {
   return createServer((request, response) => {
-    const requestPath = (request.url ?? '/').split('?')[0]
+    const requestUrl = request.url ?? '/'
+    if (!requestUrl.startsWith('/') || requestUrl.startsWith('//')) {
+      sendJson(response, 400, {
+        title: 'Solicitud inválida',
+        status: 400,
+        detail: 'El destino de la solicitud no es válido.',
+      })
+      return
+    }
+
+    const requestPath = requestUrl.split('?')[0]
     if (requestPath === '/api' || requestPath.startsWith('/api/')) {
       proxy(request, response)
       return

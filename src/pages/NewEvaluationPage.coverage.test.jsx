@@ -330,22 +330,6 @@ describe('NewEvaluationPage · flujos de evaluación', () => {
     expect(screen.getByRole('heading', { name: 'Revisa antes de enviar' })).toBeInTheDocument()
   })
 
-  it('genera una clave de idempotencia de respaldo si crypto no está disponible', async () => {
-    const user = userEvent.setup()
-    const cryptoOriginal = globalThis.crypto
-    vi.stubGlobal('crypto', {})
-    try {
-      renderWithAuth(<NewEvaluationPage />)
-      await seleccionarSneakers(user)
-      await completarProducto(user)
-      expect(crearSolicitud).toHaveBeenCalledWith(
-        expect.objectContaining({ nombre: 'Producto nuevo' }),
-        expect.stringMatching(/^\d+-/),
-      )
-    } finally {
-      vi.stubGlobal('crypto', cryptoOriginal)
-    }
-  })
 })
 
 
