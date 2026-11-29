@@ -65,7 +65,7 @@ La navegación del solicitante se limita a Resumen, Nueva evaluación, Mis solic
 
 ## Servidor de producción Node 24
 
-`server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
+`server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). El proxy fija el origen configurado, rechaza destinos absolutos o protocol-relative y no sigue redirecciones. `BACKEND_ORIGIN` debe usar HTTPS fuera de loopback; HTTP solo se admite para un backend local de desarrollo. Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
 
 ```powershell
 $env:BACKEND_ORIGIN = 'https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net'

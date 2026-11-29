@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import process from 'node:process'
 import path from 'node:path'
@@ -57,6 +57,54 @@ describe('scripts/verify-production-build.mjs', () => {
     await expect(importarScript('valido')).resolves.toBeDefined()
     expect(process.exit).not.toHaveBeenCalled()
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Build de producción verificado'))
+  })
+
+  it('rechaza referencias de assets que escapan del build', async () => {
+    await crearBuildValido()
+    await writeFile(
+      path.join(directorio, 'index.html'),
+      '<!doctype html><html><body><div id="root"></div><script src="/assets/index.js"></script><link rel="stylesheet" href="/assets/index.css"><script src="/assets/../../outside.js"></script></body></html>',
+    )
+    process.argv = [...argvOriginal.slice(0, 2), directorio]
+
+    await expect(importarScript('traversal')).rejects.toThrow('exit-1')
+    expect(console.error.mock.calls.flat().join('\n')).toContain(
+      'El asset referenciado apunta fuera del build',
+    )
+  })
+
+  it('rechaza un asset que es un symlink fuera de la raíz', async () => {
+    await crearBuildValido()
+    const outsideDir = await mkdtemp(path.join(os.tmpdir(), 'gradex-outside-'))
+    const outsideFile = path.join(outsideDir, 'outside.js')
+    await writeFile(outsideFile, 'contenido fuera del build')
+    const asset = path.join(directorio, 'assets', 'index.js')
+    await rm(asset)
+
+    try {
+      await symlink(outsideFile, asset)
+    } catch (error) {
+      await rm(outsideDir, { recursive: true, force: true })
+      if (error.code === 'EPERM' || error.code === 'EACCES') return
+      throw error
+    }
+
+    try {
+      process.argv = [...argvOriginal.slice(0, 2), directorio]
+      await expect(importarScript('symlink')).rejects.toThrow('exit-1')
+    } finally {
+      await rm(outsideDir, { recursive: true, force: true })
+    }
+  })
+
+  it('rechaza una raíz de build inexistente', async () => {
+    directorio = path.join(os.tmpdir(), `gradex-build-inexistente-${Date.now()}`)
+    process.argv = [...argvOriginal.slice(0, 2), directorio]
+
+    await expect(importarScript('sin-raiz')).rejects.toThrow('exit-1')
+    expect(console.error.mock.calls.flat().join('\n')).toContain(
+      'No existe el directorio de assets compilados',
+    )
   })
 
   it('rechaza un build vacío sin index, assets ni service worker', async () => {
