@@ -403,6 +403,52 @@ describe('NewEvaluationPage · flujos de evaluación', () => {
     expect(await screen.findByText('Vista previa Foto')).toBeInTheDocument()
   })
 
+  it('permite subir evidencias de tipos distintos en paralelo', async () => {
+    const user = userEvent.setup()
+    const diferido = () => {
+      let resolver
+      const promise = new Promise((resolve) => { resolver = resolve })
+      return { promise, resolver }
+    }
+    const vistaGeneral = diferido()
+    const etiqueta = diferido()
+    subirEvidencia.mockImplementation((idSolicitud, idTipo) => (
+      idTipo === 21 ? vistaGeneral.promise : etiqueta.promise
+    ))
+    const { container } = renderWithAuth(<NewEvaluationPage />)
+    await seleccionarSneakers(user)
+    await completarProducto(user)
+    await screen.findByRole('heading', { name: 'Adjunta la evidencia' })
+
+    await act(async () => {
+      fireEvent.change(container.querySelector('#evidencia-21'), {
+        target: { files: [archivoPng] },
+      })
+      fireEvent.change(container.querySelector('#evidencia-22'), {
+        target: { files: [archivoPng] },
+      })
+    })
+
+    expect(subirEvidencia).toHaveBeenCalledTimes(2)
+    await act(async () => {
+      vistaGeneral.resolver({
+        idEvidencia: 31,
+        idTipoEvidencia: 21,
+        nombre: 'Foto general',
+        nombreOriginal: 'foto.png',
+      })
+      etiqueta.resolver({
+        idEvidencia: 32,
+        idTipoEvidencia: 22,
+        nombre: 'Foto etiqueta',
+        nombreOriginal: 'foto.png',
+      })
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('Vista previa Foto general')).toBeInTheDocument()
+    expect(await screen.findByText('Vista previa Foto etiqueta')).toBeInTheDocument()
+  })
+
   it('envía una sola solicitud ante dos eventos en el mismo turno', async () => {
     const user = userEvent.setup()
     const { container } = renderWithAuth(<NewEvaluationPage />)

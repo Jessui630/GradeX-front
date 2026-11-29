@@ -82,7 +82,7 @@ export function NewEvaluationPage() {
   const [draft, setDraft] = useState(null)
   const [evidencias, setEvidencias] = useState([])
   const [descripciones, setDescripciones] = useState({})
-  const [subiendo, setSubiendo] = useState(null)
+  const [subiendo, setSubiendo] = useState([])
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [errores, setErrores] = useState({})
@@ -90,7 +90,7 @@ export function NewEvaluationPage() {
   const [resultado, setResultado] = useState(null)
   const creacionEnCursoRef = useRef(false)
   const envioEnCursoRef = useRef(false)
-  const subidaEnCursoRef = useRef(false)
+  const subidasEnCursoRef = useRef(new Set())
   const recargaCategoriasRef = useRef(false)
   const categoriaSolicitudRef = useRef(0)
 
@@ -294,9 +294,9 @@ export function NewEvaluationPage() {
       return
     }
 
-    if (subidaEnCursoRef.current) return
-    subidaEnCursoRef.current = true
-    setSubiendo(tipo.idTipoEvidencia)
+    if (subidasEnCursoRef.current.has(tipo.idTipoEvidencia)) return
+    subidasEnCursoRef.current.add(tipo.idTipoEvidencia)
+    setSubiendo((actual) => [...actual, tipo.idTipoEvidencia])
     setErrorGeneral('')
     try {
       const evidencia = await subirEvidencia(
@@ -320,8 +320,8 @@ export function NewEvaluationPage() {
         [tipo.idTipoEvidencia]: '',
       }))
     } finally {
-      subidaEnCursoRef.current = false
-      setSubiendo(null)
+      subidasEnCursoRef.current.delete(tipo.idTipoEvidencia)
+      setSubiendo((actual) => actual.filter((id) => id !== tipo.idTipoEvidencia))
     }
   }
 
@@ -380,7 +380,7 @@ export function NewEvaluationPage() {
           <div className="upload-control">
             <input
               accept="image/jpeg,image/png,image/webp"
-              disabled={subiendo === tipo.idTipoEvidencia}
+              disabled={subiendo.includes(tipo.idTipoEvidencia)}
               id={`evidencia-${tipo.idTipoEvidencia}`}
               onChange={(evento) => {
                 const archivo = evento.target.files?.[0]
@@ -393,11 +393,11 @@ export function NewEvaluationPage() {
             />
             <button
               className="button button-secondary"
-              disabled={subiendo === tipo.idTipoEvidencia}
+              disabled={subiendo.includes(tipo.idTipoEvidencia)}
               onClick={() => document.getElementById(`evidencia-${tipo.idTipoEvidencia}`)?.click()}
               type="button"
             >
-              {subiendo === tipo.idTipoEvidencia ? (
+              {subiendo.includes(tipo.idTipoEvidencia) ? (
                 <><span className="spinner spinner-small" /> Subiendo…</>
               ) : (
                 <><Icon name="certificate" size={17} /> {lista.length > 0 ? 'Reemplazar imagen' : 'Añadir imagen'}</>
@@ -728,7 +728,7 @@ export function NewEvaluationPage() {
             </button>
             <button
               className="button button-primary"
-              disabled={requisitos === null || !evidenciaRequeridaCompleta || Boolean(subiendo)}
+              disabled={requisitos === null || !evidenciaRequeridaCompleta || subiendo.length > 0}
               onClick={() => setPaso(4)}
               type="button"
             >
