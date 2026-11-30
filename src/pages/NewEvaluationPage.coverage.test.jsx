@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NewEvaluationPage } from './NewEvaluationPage'
 import {
@@ -520,6 +520,96 @@ describe('NewEvaluationPage · flujos de evaluación', () => {
     })
     expect(screen.queryByRole('option', { name: 'Marca Sneakers' })).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Marca Ropa' })).toBeInTheDocument()
+  })
+
+  it('ignora un error de categoría anterior si llega después', async () => {
+    const user = userEvent.setup()
+    const diferido = () => {
+      let resolver
+      let rechazar
+      const promise = new Promise((resolve, reject) => {
+        resolver = resolve
+        rechazar = reject
+      })
+      return { promise, resolver, rechazar }
+    }
+    const sneakersMarcas = diferido()
+    const sneakersRequisitos = diferido()
+    const ropaMarcas = diferido()
+    const ropaRequisitos = diferido()
+    listarMarcas.mockImplementation((id) => (
+      id === 1 ? sneakersMarcas.promise : ropaMarcas.promise
+    ))
+    obtenerRequisitos.mockImplementation((id) => (
+      id === 1 ? sneakersRequisitos.promise : ropaRequisitos.promise
+    ))
+
+    renderWithAuth(<NewEvaluationPage />)
+    await user.click(await screen.findByRole('button', { name: /Sneakers/ }))
+    await user.click(screen.getByRole('button', { name: /Ropa/ }))
+
+    await act(async () => {
+      ropaMarcas.resolver([{ idMarca: 22, nombre: 'Marca Ropa' }])
+      ropaRequisitos.resolver(requisitos)
+      await Promise.resolve()
+    })
+    expect(await screen.findByRole('heading', { name: 'Datos del producto' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Marca Ropa' })).toBeInTheDocument()
+
+    await act(async () => {
+      sneakersMarcas.rechazar(new ApiError('Error antiguo', { status: 503 }))
+      sneakersRequisitos.rechazar(new ApiError('Error antiguo', { status: 503 }))
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Marca Ropa' })).toBeInTheDocument()
+  })
+
+  it('no transiciona si el borrador se desmonta durante la carga de categoría', async () => {
+    const diferido = () => {
+      let resolver
+      const promise = new Promise((resolve) => { resolver = resolve })
+      return { promise, resolver }
+    }
+    const marcasDiferidas = diferido()
+    const requisitosDiferidos = diferido()
+    listarMarcas.mockReturnValueOnce(marcasDiferidas.promise)
+    obtenerRequisitos.mockReturnValueOnce(requisitosDiferidos.promise)
+
+    const { unmount } = renderWithAuth(
+      <NewEvaluationPage />,
+      { route: '/app/evaluaciones/nueva?borrador=5' },
+    )
+    await waitFor(() => expect(listarMarcas).toHaveBeenCalledTimes(1))
+    unmount()
+
+    await act(async () => {
+      marcasDiferidas.resolver(marcas)
+      requisitosDiferidos.resolver(requisitos)
+      await Promise.resolve()
+    })
+    expect(listarMarcas).toHaveBeenCalledTimes(1)
+  })
+
+  it('bloquea una recarga same-turn y permite completar la vigente', async () => {
+    listarCategorias.mockRejectedValueOnce(new ApiError('Catálogo no disponible', { status: 503 }))
+    let resolver
+    const pendiente = new Promise((resolve) => { resolver = resolve })
+    listarCategorias.mockReturnValueOnce(pendiente)
+
+    renderWithAuth(<NewEvaluationPage />)
+    const boton = await screen.findByRole('button', { name: 'Reintentar' })
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+
+    expect(listarCategorias).toHaveBeenCalledTimes(2)
+    await act(async () => {
+      resolver(categorias)
+      await Promise.resolve()
+    })
+    expect(await screen.findByRole('button', { name: /Sneakers/ })).toBeInTheDocument()
   })
 
 })
