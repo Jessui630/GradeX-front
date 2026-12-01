@@ -1,9 +1,9 @@
 import { mkdtempSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { createArtifactManifest } from '../../scripts/create-artifact-manifest.mjs'
-import { verifyArtifactDirectory } from '../../scripts/verify-artifact-contents.mjs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createArtifactManifest, main as createManifestMain } from '../../scripts/create-artifact-manifest.mjs'
+import { main as verifyMain, verifyArtifactDirectory } from '../../scripts/verify-artifact-contents.mjs'
 
 const tempRoots = []
 const expected = {
@@ -123,5 +123,71 @@ describe('Verificación no productiva de artefactos', () => {
       writeFileSync(path.join(buildInfo, 'build-info.json'), `${value}\n`)
       expect(verify(buildInfo).errors.join('\n')).toMatch(/build-info.json inválido/)
     }
+  })
+
+  it('rechaza manifiestos con formato, duplicados, rutas reservadas o faltantes', () => {
+    const invalidVersion = makeArtifact()
+    writeFileSync(
+      path.join(invalidVersion, 'artifact-manifest.json'),
+      JSON.stringify({ version: 2, files: [] }),
+    )
+    expect(verify(invalidVersion).errors.join('\n')).toMatch(/formato inválido/)
+
+    const duplicate = makeArtifact()
+    writeFileSync(
+      path.join(duplicate, 'artifact-manifest.json'),
+      JSON.stringify({
+        version: 1,
+        files: [
+          { path: 'build-info.json', sha256: 'a'.repeat(64), size: 1 },
+          { path: 'build-info.json', sha256: 'a'.repeat(64), size: 1 },
+        ],
+      }),
+    )
+    expect(verify(duplicate).errors.join('\n')).toMatch(/duplicada o reservada/)
+
+    const reserved = makeArtifact()
+    writeFileSync(
+      path.join(reserved, 'artifact-manifest.json'),
+      JSON.stringify({
+        version: 1,
+        files: [{ path: 'artifact-manifest.json', sha256: 'a'.repeat(64), size: 1 }],
+      }),
+    )
+    expect(verify(reserved).errors.join('\n')).toMatch(/duplicada o reservada/)
+
+    const missing = makeArtifact()
+    writeFileSync(
+      path.join(missing, 'artifact-manifest.json'),
+      JSON.stringify({
+        version: 1,
+        files: [{ path: 'missing.txt', sha256: 'a'.repeat(64), size: 1 }],
+      }),
+    )
+    expect(verify(missing).errors.join('\n')).toMatch(/falta archivo declarado/)
+  })
+
+  it('rechaza directorios prohibidos y rutas que no son directorios', () => {
+    const prohibitedDir = verify(makeArtifact({ extra: { '.git/config': 'x\n' } }))
+    expect(prohibitedDir.ok).toBe(false)
+    expect(prohibitedDir.errors.join('\n')).toMatch(/directorio prohibido/)
+    const filePath = makeArtifact()
+    expect(verify(path.join(filePath, 'server.mjs')).ok).toBe(false)
+  })
+
+  it('ejecuta las interfaces CLI con éxito y error', () => {
+    const io = { log: vi.fn(), error: vi.fn() }
+    expect(createManifestMain([], io)).toBe(2)
+    const directory = makeArtifact()
+    expect(createManifestMain([directory], io)).toBe(0)
+    expect(verifyMain([], io)).toBe(2)
+    expect(verifyMain([
+      directory,
+      expected.expectedSha,
+      expected.expectedRef,
+      expected.expectedRunId,
+      expected.expectedRunAttempt,
+    ], io)).toBe(0)
+    expect(verifyMain([path.join(directory, 'missing')], io)).toBe(1)
   })
 })
