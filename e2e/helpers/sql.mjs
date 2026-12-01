@@ -58,6 +58,16 @@ IF NOT EXISTS (SELECT 1 FROM dbo.UsuarioRol WHERE IdUsuario = @idUsuario AND IdR
 `)
 }
 
+export function retirarRol(correo, rol) {
+  ejecutarSql(`
+DECLARE @idUsuario int = (SELECT IdUsuario FROM dbo.Usuario WHERE Correo = N'${escapar(correo)}');
+DECLARE @idRol int = (SELECT IdRol FROM dbo.Rol WHERE Nombre = N'${escapar(rol)}' AND Activo = 1);
+IF @idUsuario IS NULL THROW 51030, N'Usuario E2E no encontrado', 1;
+IF @idRol IS NULL THROW 51031, N'Rol E2E no encontrado', 1;
+DELETE FROM dbo.UsuarioRol WHERE IdUsuario = @idUsuario AND IdRol = @idRol;
+`)
+}
+
 export function prepararEspecialista(correo, categoria = 'Sneakers') {
   ejecutarSql(`
 DECLARE @idUsuario int = (SELECT IdUsuario FROM dbo.Usuario WHERE Correo = N'${escapar(correo)}');
@@ -164,6 +174,19 @@ DELETE esp FROM dbo.Especialista esp
 INNER JOIN dbo.Usuario u ON u.IdUsuario = esp.IdUsuario
 WHERE u.Correo = N'especialista-${escapar(correo)}';
 DELETE FROM dbo.Usuario WHERE Correo IN (N'${escapar(correo)}', N'especialista-${escapar(correo)}');
+`)
+}
+
+export function prepararNotificacion(correo, titulo, mensaje) {
+  ejecutarSql(`
+DECLARE @idUsuario int = (SELECT IdUsuario FROM dbo.Usuario WHERE Correo = N'${escapar(correo)}');
+DECLARE @idTipo int = (SELECT IdTipoNotificacion FROM dbo.TipoNotificacion WHERE Codigo = N'CAMBIO_ESTADO');
+IF @idUsuario IS NULL THROW 51020, N'Usuario E2E de notificación no encontrado', 1;
+IF @idTipo IS NULL THROW 51021, N'Tipo de notificación E2E no encontrado', 1;
+INSERT INTO dbo.Notificacion
+    (IdUsuario, IdSolicitud, IdTipoNotificacion, Titulo, Mensaje, Leida, FechaCreacion, FechaLectura)
+VALUES (@idUsuario, NULL, @idTipo, N'${escapar(titulo)}', N'${escapar(mensaje)}', 0,
+    SYSUTCDATETIME(), NULL);
 `)
 }
 
