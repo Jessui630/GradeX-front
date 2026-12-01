@@ -67,6 +67,30 @@ describe('Verificación no productiva de artefactos', () => {
     expect(result.files).toContain('dist/assets/app.js')
   })
 
+  it('ordena las rutas por unidad de código sin depender del locale', () => {
+    const directory = makeArtifact({
+      extra: {
+        'dist/zeta.txt': 'z\n',
+        'dist/alpha.txt': 'a\n',
+        'dist/Árbol.txt': 'a\n',
+      },
+    })
+    const manifest = createArtifactManifest(directory)
+    expect(manifest.files.map((entry) => entry.path)).toEqual([
+      'build-info.json',
+      'dist/alpha.txt',
+      'dist/assets/app.css',
+      'dist/assets/app.js',
+      'dist/index.html',
+      'dist/manifest.webmanifest',
+      'dist/sw.js',
+      'dist/zeta.txt',
+      'dist/Árbol.txt',
+      'package.json',
+      'server.mjs',
+    ])
+  })
+
   it('rechaza SHA, ref, run o intento incorrectos', () => {
     expect(verify(makeArtifact({ buildInfo: { commit: 'b'.repeat(40) } })).ok).toBe(false)
     expect(verify(makeArtifact({ buildInfo: { ref: 'refs/heads/develop' } })).ok).toBe(false)

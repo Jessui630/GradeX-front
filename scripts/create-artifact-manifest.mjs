@@ -26,7 +26,7 @@ export function createArtifactManifest(directory) {
   walk(root, root, files)
   const entries = files
     .filter((file) => file !== MANIFEST_NAME)
-    .sort()
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((file) => {
       const content = readFileSync(path.join(root, file))
       return {
