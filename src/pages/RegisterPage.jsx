@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
@@ -25,6 +25,8 @@ export function RegisterPage() {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [registroConfirmado, setRegistroConfirmado] = useState(false)
+  const registroEnCursoRef = useRef(false)
 
   if (cargando) {
     return (
@@ -52,17 +54,28 @@ export function RegisterPage() {
     setErrorGeneral('')
     if (Object.keys(validacion).length > 0) return
 
+    if (registroEnCursoRef.current) return
+    registroEnCursoRef.current = true
     setEnviando(true)
+    let registrado = false
     try {
       await registrar({
         nombreCompleto: formulario.nombreCompleto.trim(),
         correo: formulario.correo.trim(),
         contrasena: formulario.contrasena,
       })
-      navigate('/login', {
-        replace: true,
-        state: { registrado: true, correo: formulario.correo.trim() },
-      })
+      registrado = true
+      setRegistroConfirmado(true)
+      try {
+        await navigate('/login', {
+          replace: true,
+          state: { registrado: true, correo: formulario.correo.trim() },
+        })
+      } catch {
+        setErrorGeneral(
+          'La cuenta se creó correctamente, pero no pudimos completar la navegación. Recarga la página para iniciar sesión.',
+        )
+      }
     } catch (error) {
       const campos = erroresDeCampo(error)
       setErrores(campos)
@@ -70,6 +83,7 @@ export function RegisterPage() {
         setErrorGeneral(mensajeDeError(error))
       }
     } finally {
+      if (!registrado) registroEnCursoRef.current = false
       setEnviando(false)
     }
   }
@@ -147,7 +161,11 @@ export function RegisterPage() {
               </p>
             </div>
 
-            <button className="button button-primary button-block" disabled={enviando} type="submit">
+            <button
+              className="button button-primary button-block"
+              disabled={enviando || registroConfirmado}
+              type="submit"
+            >
               {enviando ? (
                 <>
                   <span className="spinner spinner-small" /> Creando cuenta…

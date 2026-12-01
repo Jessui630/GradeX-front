@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
+import { NotificationsLink } from '../components/NotificationsLink'
 import { UserMenu } from '../components/UserMenu'
 import { useAuth } from '../features/auth/auth-context'
 import { etiquetaRol, ROLE, tieneRol } from '../features/auth/roles'
@@ -12,6 +13,8 @@ export function AppShell() {
   const navigate = useNavigate()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
+  const [errorNavegacion, setErrorNavegacion] = useState('')
+  const logoutEnCursoRef = useRef(false)
 
   const enlaces = [{ to: '/app', label: 'Resumen', icon: 'home', end: true }]
 
@@ -22,18 +25,34 @@ export function AppShell() {
       icon: 'spark',
     })
     enlaces.push({ to: '/app/solicitudes', label: 'Mis solicitudes', icon: 'clipboard' })
+    enlaces.push({ to: '/app/certificados', label: 'Mis certificados', icon: 'certificate' })
+  }
+  if (tieneRol(usuario, ROLE.ESPECIALISTA)) {
+    enlaces.push({ to: '/app/especialista', label: 'Asignaciones', icon: 'clipboard' })
+  }
+  if (tieneRol(usuario, ROLE.ADMINISTRADOR)) {
+    enlaces.push({ to: '/app/administracion', label: 'Administración', icon: 'settings' })
   }
   enlaces.push({ to: '/app/perfil', label: 'Perfil', icon: 'user' })
 
   async function salir() {
+    if (logoutEnCursoRef.current) return
+    logoutEnCursoRef.current = true
     setSaliendo(true)
+    setErrorNavegacion('')
     try {
       await cerrarSesion()
     } catch {
       // La sesión local se limpia aunque el servidor no responda; el usuario vuelve al acceso.
-    } finally {
+    }
+
+    try {
+      await navigate('/login', { replace: true })
+    } catch {
+      setErrorNavegacion(
+        'La sesión se cerró, pero no pudimos completar la navegación. Recarga la página para continuar.',
+      )
       setSaliendo(false)
-      navigate('/login', { replace: true })
     }
   }
 
@@ -73,6 +92,7 @@ export function AppShell() {
               {enlace.label}
             </NavLink>
           ))}
+          <NotificationsLink onClick={() => setMenuAbierto(false)} />
 
           <div className="mobile-account">
             <div className="mobile-account-identity">
@@ -103,6 +123,13 @@ export function AppShell() {
         <div className="session-warning" role="status">
           <Icon name="alert" size={18} />
           {errorSesion}
+        </div>
+      ) : null}
+
+      {errorNavegacion ? (
+        <div className="session-warning" role="alert">
+          <Icon name="alert" size={18} />
+          {errorNavegacion}
         </div>
       ) : null}
 

@@ -1,18 +1,34 @@
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 const root = path.resolve(process.argv[2] ?? 'dist')
 const errors = []
+let rootReal = null
+try {
+  rootReal = await realpath(root)
+} catch {
+  // El error de raíz inexistente se reporta con las comprobaciones del build.
+}
 
 function check(condition, message) {
   if (!condition) errors.push(message)
 }
 
+function isInside(base, candidate) {
+  const relative = path.relative(base, candidate)
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
+}
+
 async function readIfExists(file) {
+  const candidate = path.resolve(file)
+  if (!isInside(root, candidate)) return null
+
   try {
-    const info = await stat(file)
+    const info = await stat(candidate)
     if (!info.isFile() || info.size === 0) return null
-    return await readFile(file, 'utf8')
+    const real = await realpath(candidate)
+    if (!isInside(rootReal ?? root, real)) return null
+    return await readFile(real, 'utf8')
   } catch {
     return null
   }
@@ -38,7 +54,11 @@ if (html) {
   )
 
   for (const ref of assetRefs) {
-    const file = path.join(root, ref.replace(/^\/+/, ''))
+    const file = path.resolve(root, ref.replace(/^\/+/, ''))
+    if (!isInside(root, file)) {
+      check(false, `El asset referenciado apunta fuera del build: ${ref}`)
+      continue
+    }
     const content = await readIfExists(file)
     check(Boolean(content), `El asset referenciado no existe o está vacío: ${ref}`)
   }
@@ -47,7 +67,11 @@ if (html) {
 const assetsDir = path.join(root, 'assets')
 let assetFiles = []
 try {
-  assetFiles = await readdir(assetsDir)
+  const assetsReal = await realpath(assetsDir)
+  if (!isInside(rootReal ?? root, assetsReal)) {
+    throw new Error('assets fuera de la raíz')
+  }
+  assetFiles = await readdir(assetsReal)
 } catch {
   check(false, `No existe el directorio de assets compilados: ${assetsDir}`)
 }

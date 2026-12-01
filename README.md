@@ -4,7 +4,7 @@ Aplicación React 19 + Vite 8 + PWA para el acceso y los espacios de trabajo de 
 
 ## Requisitos
 
-- Node.js 20 o superior.
+- Node.js 24.x (compatible con Vite 8, Vitest 5 y jsdom 31).
 - Backend GradeX disponible en `http://localhost:5048` para desarrollo.
 
 ## Instalación
@@ -36,10 +36,13 @@ npm test
 npm run build
 npm run preview
 npx playwright install chromium
+npm run test:coverage
 npm run test:e2e
 ```
 
-`npm test` ejecuta las pruebas deterministas de validación, formato y mensajes de error con el runner de Node. `npm run test:e2e` construye la PWA, levanta el backend de integración y Chromium real, y recorre registro, login, nueva evaluación, bloqueo de categoría de un borrador, reemplazo de evidencia, envío, consulta y logout. Las capturas quedan en `test-results/`, excluido de Git.
+`npm test` ejecuta con Vitest las pruebas deterministas de validación, formato, errores HTTP, componentes React y rutas protegidas, en jsdom con React Testing Library. `npm run test:components` filtra las pruebas de componentes. `npm run test:coverage` instrumenta todo el frontend con V8 y genera `coverage/lcov.info`, `coverage/coverage-summary.json` y el resumen en texto. El umbral no está fijado: el porcentaje real se consulta en el artefacto, no se declara manualmente. El CI publica `coverage/` como artefacto.
+
+`npm run test:e2e` conserva Playwright y construye la PWA, levanta el backend de integración y Chromium real, y recorre registro, login, nueva evaluación, bloqueo de categoría de un borrador, reemplazo de evidencia, asignación administrativa, evaluación, evidencia adicional, dictamen, certificado con QR, verificación pública, Mis certificados, perfil, cambio de contraseña, protección de rutas, navegación por roles, notificaciones y reanudación de borradores. Las capturas quedan en `test-results/`, excluido de Git. El backend se busca en `../GradeX-back` o en la ruta indicada por `GRADEX_BACK_DIR`. El E2E local desactiva Pwned Passwords y eleva los límites de rate limiting solo en el proceso de prueba para que el recorrido sea determinista.
 
 ## Rutas de la aplicación
 
@@ -48,16 +51,21 @@ npm run test:e2e
 - `/app` resumen de sesión.
 - `/app/evaluaciones/nueva` flujo guiado de producto y evidencia.
 - `/app/solicitudes` listado real del propietario.
-- `/app/solicitudes/:id` detalle, seguimiento y evidencia privada.
-- `/app/perfil` datos de cuenta y estado de sesión.
-- `/app/solicitante`, `/app/especialista`, `/app/administracion` espacios por rol.
+- `/app/solicitudes/:id` detalle, seguimiento, evaluación y evidencia privada.
+- `/app/certificados` certificados emitidos, calificación, especialidad, QR y verificación.
+- `/app/notificaciones` avisos de cambios, evidencia y certificados.
+- `/app/perfil` edición de nombre, preferencias de aviso y contraseña.
+- `/app/especialista` asignaciones del especialista autenticado.
+- `/app/especialista/asignaciones/:id` evaluación por criterios, dictamen y certificado.
+- `/app/administracion` asignaciones, especialistas y catálogo.
+- `/verificar` y `/verificar/:token` verificación pública de certificados.
 - `/app/sin-permiso` y ruta 404.
 
 La navegación del solicitante se limita a Resumen, Nueva evaluación, Mis solicitudes, Perfil y Cerrar sesión. Los roles sin módulos implementados solo ven Resumen, Perfil y Cerrar sesión.
 
 ## Servidor de producción Node 24
 
-`server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
+`server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). La conexión saliente se construye únicamente con el protocolo, hostname y puerto validados de `BACKEND_ORIGIN`; la solicitud del cliente solo aporta método, ruta API, query string, cuerpo y cabeceras legítimas. El proxy rechaza destinos absolutos, protocol-relative, rutas fuera de `/api`, separadores codificados y no sigue redirecciones. Elimina los encabezados hop-by-hop conocidos y los declarados dinámicamente en `Connection`, tanto en solicitudes como en respuestas; los campos críticos declarados hop-by-hop no se conservan. Regenera `X-Forwarded-For` y `X-Forwarded-Proto`, y no propaga `X-Forwarded-Host` porque GradeX-back no lo consume. Las query strings codificadas se conservan; el backslash literal se rechaza por política. `BACKEND_ORIGIN` debe usar HTTPS fuera de loopback. HTTP solo se admite en loopback con `NODE_ENV=development` o `NODE_ENV=test`; producción, un entorno desconocido o la ausencia de `NODE_ENV` rechazan HTTP, incluso en loopback. Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
 
 ```powershell
 $env:BACKEND_ORIGIN = 'https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net'
@@ -65,7 +73,36 @@ $env:PORT = '8080'
 node server.mjs
 ```
 
-El workflow `.github/workflows/develop_gradex-front.yml` compila, ejecuta lint/tests, empaqueta `dist`, `server.mjs` y `deploy/package.json`, despliega el ZIP en `gradex-front` y configura el inicio con `node server.mjs`. No se debe usar `vite preview` como servidor definitivo.
+Para un backend HTTP local de desarrollo:
+
+```powershell
+$env:NODE_ENV = 'development'
+$env:BACKEND_ORIGIN = 'http://127.0.0.1:5048'
+$env:PORT = '8080'
+node server.mjs
+```
+
+El workflow `.github/workflows/develop_gradex-front.yml` ejecuta lint, pruebas con cobertura, auditoría de dependencias, build y verificación del React real en `push` y `pull_request` de `main`, `develop`, `release` y `feature/**`. La publicación a producción solo se habilita mediante `workflow_dispatch` desde `main` con la confirmación `DEPLOY`, después de que `Build and verify` termine correctamente y con la aprobación del environment `production`. Un `push` a `main` ejecuta CI, pero no publica. En `develop`, `release` y ramas feature solo se ejecuta CI; una ejecución manual con `DEPLOY` fuera de `main` falla explícitamente. El job de despliegue vuelve a comprobar la referencia y que el commit pertenezca a `main`. Empaca `dist`, `server.mjs` y `deploy/package.json`, despliega el ZIP en `gradex-front` y configura el inicio con `node server.mjs`. No se debe usar `vite preview` como servidor definitivo.
+
+## Política de ramas y publicación
+
+- `develop`: integración y pruebas. Nunca despliega.
+- `release`: preparación y validación de la versión. Nunca despliega.
+- `main`: única rama autorizada para publicar en producción. El despliegue es siempre manual: `workflow_dispatch` desde `main` con confirmación `DEPLOY`, después de que `Build and verify` haya pasado.
+- `feature/**`: CI aislado. Nunca despliega.
+
+El environment `production` debe configurarse con política de rama `main`, revisores obligatorios y, si el repositorio lo permite, impedir la autoaprobación. El workflow ya referencia ese environment; sin las reglas configuradas, la aprobación humana no se aplica. Al pasar a un environment, la credencial federada de Azure debe usar el sujeto `repo:Jessui630/GradeX-front:environment:production`; si la app registration solo tiene un sujeto de rama, `azure/login` fallará hasta que un administrador lo actualice. El job de despliegue solo acepta `workflow_dispatch` desde `main`; un `push`, `workflow_run` u otro evento no cumple la condición y no despliega. `.github/workflows/build.yml` es un flujo heredado de la rama `Sprint1`: solo ejecuta lint, pruebas, auditoría y build, no despliega.
+
+Opciones de protección disponibles en un repositorio público como este:
+
+- **Deployment branch policy**: permitir únicamente `main`.
+- **Required reviewers**: hasta seis personas o equipos; la aprobación se solicita antes del job `deploy`.
+- **Prevent self-review**: impedir que quien solicita la ejecución apruebe su propio despliegue, si la organización lo permite.
+- **Wait timer**: retraso opcional antes de la aprobación.
+- **Admin bypass**: deshabilitarlo cuando la política del repositorio lo permita.
+- **Branch protection/ruleset de `main`**: PR obligatorio, revisiones y status checks de `Build and verify`/SonarCloud antes de fusionar.
+
+La configuración actual del environment y de las ramas debe revisarse en GitHub; este repositorio no la modifica automáticamente.
 
 ## Integración con el API
 
@@ -84,3 +121,27 @@ El workflow `.github/workflows/develop_gradex-front.yml` compila, ejecuta lint/t
 
 Las solicitudes usan `credentials: 'include'`. La contraseña nunca se guarda en
 `localStorage`, `sessionStorage` ni en la URL. Las imágenes se solicitan como blob autenticado y no se cachean en la PWA. Los errores del API se presentan como mensajes comprensibles sin mostrar detalles internos.
+
+## SonarQube Cloud y cobertura
+
+El repositorio está vinculado a SonarQube Cloud (SonarCloud) mediante la integración de GitHub. La primera ejecución autorizada validó OIDC y la importación de LCOV, pero el Quality Gate quedó en `ERROR` porque el nuevo Analysis Scope analizó todo el proyecto e incluyó tests/E2E en las métricas de cobertura. Este repositorio corrige ese alcance con `sonar.coverage.exclusions`, conservando el análisis estático de los tests.
+
+`npm run test:coverage` genera un LCOV real en `coverage/lcov.info` y el CI normal lo publica como artefacto. El workflow manual `.github/workflows/sonar.yml` mantiene el hardening:
+
+- Solo admite `workflow_dispatch`. Un paso de guarda siempre se ejecuta y falla si la referencia no es `refs/heads/develop`, si el evento no es manual o si no se marca la confirmación `automatic_analysis_disabled`.
+- Borra `coverage/` antes de las pruebas, ejecuta la suite Vitest completa y valida el LCOV con `node scripts/validate-lcov.mjs`.
+- Autentica con `SonarSource/sonarqube-auth-action@v1` mediante OIDC. La organización y el proyecto se verifican después del intercambio; `export-env` es `false` y `SONAR_TOKEN` se inyecta exclusivamente en el paso del scanner. **No se usa `secrets.SONAR_TOKEN` ni se crean tokens permanentes.**
+- Verifica `sonar.projectKey`, `sonar.organization`, `sonar.javascript.lcov.reportPaths` y `sonar.coverage.exclusions`, y rechaza las propiedades `sonar.sources`, `sonar.tests` y `sonar.test.inclusions`, que el nuevo Analysis Scope ignora. `sonar.qualitygate.wait=true` y `sonar.qualitygate.timeout=300` hacen que un Quality Gate en `ERROR`, un fallo de autenticación, un error del scanner o un timeout terminen el job con error, sin `continue-on-error`.
+- No tiene triggers `push`/`pull_request` ni job de despliegue.
+
+El comando operativo es:
+
+```powershell
+gh workflow run sonar.yml --repo Jessui630/GradeX-front --ref develop -F automatic_analysis_disabled=true
+```
+
+Con GitHub CLI 2.103.3, el envío `--json` de un booleano falla antes de crear el run; `-F` conserva el input `boolean` obligatorio y su default `false`. La ejecución remota sigue siendo manual y el umbral remoto del 80% no se modifica desde este repositorio.
+
+Los E2E usan `sqlcmd` contra `GradeX_IntegrationTests` para preparar roles, especialistas, criterios y un certificado no auténtico, y limpian solicitudes previas antes de ejecutarse. `sprint1-solicitante.spec.js` cubre el flujo base; `sprint2-sprint3.spec.js` cubre asignación, evaluación, evidencia adicional, certificado con QR, Mis certificados y perfil; `sprint3-cierre-funcional.spec.js` cubre protección de rutas, separación de roles, notificaciones y reanudación de borradores; `certificate-results.spec.js` verifica que un certificado con dictamen `NO_AUTENTICO` no se presente como auténtico. No se ejecutan en el CI hospedado porque requieren SQL Server LocalDB; se ejecutan localmente con `npm run test:e2e`.
+
+El helper E2E usa una ruta absoluta de `sqlcmd` (o `SQLCMD_PATH`) y no resuelve el ejecutable por `PATH`.
