@@ -83,7 +83,11 @@ export function verifyArtifactDirectory({
 
   let manifest = null
   try {
-    manifest = JSON.parse(readFileSync(path.join(root, MANIFEST_NAME), 'utf8'))
+    const parsed = JSON.parse(readFileSync(path.join(root, MANIFEST_NAME), 'utf8'))
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('se esperaba un objeto JSON')
+    }
+    manifest = parsed
   } catch (error) {
     errors.push(`artifact-manifest.json inválido: ${error.message}`)
   }
@@ -121,7 +125,11 @@ export function verifyArtifactDirectory({
 
   let buildInfo = null
   try {
-    buildInfo = JSON.parse(readFileSync(path.join(root, 'build-info.json'), 'utf8'))
+    const parsed = JSON.parse(readFileSync(path.join(root, 'build-info.json'), 'utf8'))
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('se esperaba un objeto JSON')
+    }
+    buildInfo = parsed
   } catch (error) {
     errors.push(`build-info.json inválido: ${error.message}`)
   }

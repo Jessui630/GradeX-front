@@ -112,4 +112,16 @@ describe('Verificación no productiva de artefactos', () => {
     expect(invalid.ok).toBe(false)
     expect(invalid.errors.join('\n')).toMatch(/build-info.json inválido/)
   })
+
+  it('rechaza metadatos JSON falsy o no objeto', () => {
+    for (const value of ['null', 'false', '0']) {
+      const manifest = makeArtifact()
+      writeFileSync(path.join(manifest, 'artifact-manifest.json'), `${value}\n`)
+      expect(verify(manifest).errors.join('\n')).toMatch(/artifact-manifest.json inválido/)
+
+      const buildInfo = makeArtifact()
+      writeFileSync(path.join(buildInfo, 'build-info.json'), `${value}\n`)
+      expect(verify(buildInfo).errors.join('\n')).toMatch(/build-info.json inválido/)
+    }
+  })
 })
