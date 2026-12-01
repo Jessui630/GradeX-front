@@ -241,7 +241,7 @@ jobs:
         # Identidad esperada: oidc-msi-b6ba. El Client ID se toma de la variable AZURE_CLIENT_ID.
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_23CAB314178C412993E1247DFAACA9A6 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_AC7C915F314A49BCA9842FA13BA103FE }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_046EC26F405F4AC085DCA2472B99080F }}
 
