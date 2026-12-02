@@ -138,7 +138,7 @@ describe('App · rutas, sesión y navegación', () => {
     obtenerSesionActual.mockResolvedValue(usuarioAdministrador)
     const admin = renderApp('/app/administracion')
     expect(await screen.findByText('Marcador de administración')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Administración/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /Administración/ }).length).toBeGreaterThan(0)
     admin.unmount()
 
     obtenerSesionActual.mockResolvedValue(usuarioSolicitante)
@@ -148,15 +148,14 @@ describe('App · rutas, sesión y navegación', () => {
     })).toBeInTheDocument()
   })
 
-  it('abre y cierra el menú, y cierra la sesión desde el menú de cuenta', async () => {
+  it('muestra la navegación móvil y cierra la sesión desde el menú de cuenta', async () => {
     const user = userEvent.setup()
     renderApp('/app')
     expect(await screen.findByText('Marcador del panel')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
-    expect(screen.getByRole('button', { name: 'Cerrar menú' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cerrar menú' }))
-    expect(screen.getByRole('button', { name: 'Abrir menú' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Navegación principal móvil' }))
+      .toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Resumen' }).length).toBeGreaterThan(0)
 
     await user.click(screen.getByRole('button', { name: 'Menú de cuenta' }))
     await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))

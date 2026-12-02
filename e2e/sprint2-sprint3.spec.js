@@ -20,6 +20,7 @@ const adminNombre = `Administrador E2E ${sufijo}`
 const adminCorreo = `e2e-s2-admin-${sufijo}@example.test`
 const producto = `Producto E2E S2 ${sufijo}`
 const marca = `Marca E2E ${sufijo}`
+const nombreEvidenciaLargo = `UHZC-${'9SQ9tnGZ7I'.repeat(24)}.png`
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
@@ -69,7 +70,7 @@ test('flujo especialista, administración, evidencia adicional, certificado y pe
   await page.getByLabel('Descripción', { exact: true }).fill('Producto para el flujo E2E de Sprint 2.')
   await page.getByRole('button', { name: /Continuar a evidencia/ }).click()
   await page.locator('input[type="file"]').first().setInputFiles({
-    name: 'evidencia-s2.png',
+    name: nombreEvidenciaLargo,
     mimeType: 'image/png',
     buffer: png,
   })
@@ -95,6 +96,32 @@ test('flujo especialista, administración, evidencia adicional, certificado y pe
   const detalleAdmin = page.locator('.admin-detail')
   await expect(detalleAdmin.getByRole('heading', { name: producto }))
     .toBeVisible({ timeout: 30_000 })
+  await page.screenshot({
+    path: test.info().outputPath('16-admin-selected-light.png'),
+    fullPage: true,
+  })
+  const estiloSeleccionadaClara = await page.locator('.admin-request-select.is-selected').evaluate((el) => ({
+    fondo: getComputedStyle(el).backgroundImage,
+    textoSecundario: getComputedStyle(el.querySelector('p')).color,
+  }))
+  expect(estiloSeleccionadaClara.fondo).toContain('gradient')
+  await page.locator('.workspace-header-actions .theme-toggle').click()
+  await page.waitForTimeout(500)
+  const estiloSeleccionadaOscura = await page.locator('.admin-request-select.is-selected').evaluate((el) => ({
+    fondo: getComputedStyle(el).backgroundImage,
+    texto: getComputedStyle(el.querySelector('h3')).color,
+    textoSeleccionada: getComputedStyle(el.querySelector('.selection-mark')).color,
+  }))
+  expect(estiloSeleccionadaOscura.fondo).toContain('gradient')
+  expect(estiloSeleccionadaOscura.fondo).not.toContain('rgb(255, 255, 255)')
+  expect(estiloSeleccionadaOscura.texto).not.toBe('rgb(28, 23, 40)')
+  expect(estiloSeleccionadaOscura.textoSeleccionada).toBe(estiloSeleccionadaOscura.texto)
+  await page.screenshot({
+    path: test.info().outputPath('17-admin-selected-dark.png'),
+    fullPage: true,
+  })
+  await page.locator('.workspace-header-actions .theme-toggle').click()
+  await page.waitForTimeout(400)
   const especialistaCompatible = page
     .locator('.compatible-list li')
     .filter({ hasText: especialistaNombre })
@@ -130,6 +157,28 @@ test('flujo especialista, administración, evidencia adicional, certificado y pe
   await expect(solicitudSolicitante).toBeVisible()
   await solicitudSolicitante.click()
   await expect(page.getByRole('heading', { name: 'El especialista solicitó más información' })).toBeVisible()
+  const evidenciaLarga = page.locator('.file-name').filter({ hasText: 'UHZC-' }).first()
+  await expect(evidenciaLarga).toBeVisible()
+  await expect(evidenciaLarga).toHaveAttribute('title', nombreEvidenciaLargo)
+  const sinDesbordamiento = await page.evaluate(
+    () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+  )
+  expect(sinDesbordamiento).toBe(true)
+  await page.screenshot({
+    path: test.info().outputPath('06b-evidencia-nombre-largo.png'),
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(evidenciaLarga).toBeVisible()
+  const sinDesbordamientoMovil = await page.evaluate(
+    () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+  )
+  expect(sinDesbordamientoMovil).toBe(true)
+  await page.screenshot({
+    path: test.info().outputPath('06c-evidencia-nombre-largo-mobile.png'),
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.locator('#archivoEvidenciaAdicional').setInputFiles({
     name: 'evidencia-s2-adicional.png',
     mimeType: 'image/png',

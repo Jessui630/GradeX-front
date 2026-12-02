@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { EmptyState, PageLoader } from '../components/PageState'
+import { Pagination } from '../components/Pagination'
 import { useAuth } from '../features/auth/auth-context'
 import { ROLE, tieneRol } from '../features/auth/roles'
 import {
@@ -189,31 +190,21 @@ export function NotificationsPage() {
               )
             })}
           </ul>
-          <nav aria-label="Paginación de notificaciones" className="pagination">
-            <button
-              className="button button-secondary"
-              disabled={pagina <= 1}
-              onClick={() => {
-                setCargando(true)
-                setPagina((actual) => Math.max(1, actual - 1))
-              }}
-              type="button"
-            >
-              <Icon name="arrow-left" size={16} /> Anterior
-            </button>
-            <span>Página {datos.pagina} de {totalPaginas} · {datos.total} avisos</span>
-            <button
-              className="button button-secondary"
-              disabled={pagina >= totalPaginas}
-              onClick={() => {
-                setCargando(true)
-                setPagina((actual) => actual + 1)
-              }}
-              type="button"
-            >
-              Siguiente <Icon name="arrow-right" size={16} />
-            </button>
-          </nav>
+          <Pagination
+            ariaLabel="Paginación de notificaciones"
+            onAnterior={() => {
+              setCargando(true)
+              setPagina((actual) => Math.max(1, actual - 1))
+            }}
+            onSiguiente={() => {
+              setCargando(true)
+              setPagina((actual) => actual + 1)
+            }}
+            pagina={datos.pagina}
+            sustantivo="avisos"
+            total={datos.total}
+            totalPaginas={totalPaginas}
+          />
         </>
       )}
     </div>

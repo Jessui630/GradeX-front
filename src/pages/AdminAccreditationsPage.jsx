@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { EmptyState, PageLoader } from '../components/PageState'
+import { Pagination } from '../components/Pagination'
 import { listarCategoriasAdmin } from '../features/administracion/administracion.api'
 import {
   descargarDocumentoAcreditacion,
@@ -268,6 +269,7 @@ export function AdminAccreditationsPage() {
                 const estadoItem = infoEstado(item.estadoAcreditacion)
                 return (
                   <button
+                    aria-pressed={seleccionada === item.idEspecialista}
                     className={`accreditation-list-item${seleccionada === item.idEspecialista ? ' is-selected' : ''}`}
                     key={item.idEspecialista}
                     onClick={() => setSeleccionada(item.idEspecialista)}
@@ -346,14 +348,16 @@ export function AdminAccreditationsPage() {
                         <li key={documento.idDocumento}>
                           <span className="feature-icon"><Icon name="certificate" size={18} /></span>
                           <div>
-                            <strong>{documento.nombreOriginal}</strong>
+                            <strong className="file-name" title={documento.nombreOriginal}>
+                              {documento.nombreOriginal}
+                            </strong>
                             <small>
                               {TIPOS_DOCUMENTO[documento.tipoDocumento] ?? documento.tipoDocumento}
                               {documento.categoria ? ` · ${documento.categoria}` : ''}
                               {' · '}{formatearFecha(documento.fechaCarga)}
                             </small>
                           </div>
-                          <button className="icon-button" disabled={descargando === documento.idDocumento} onClick={() => descargar(documento)} type="button">
+                          <button aria-label={`Descargar ${documento.nombreOriginal}`} className="icon-button" disabled={descargando === documento.idDocumento} onClick={() => descargar(documento)} type="button">
                             <Icon name="download" size={16} />
                           </button>
                         </li>
@@ -428,15 +432,15 @@ export function AdminAccreditationsPage() {
             </section>
           </div>
 
-          <nav aria-label="Paginación de acreditaciones" className="pagination">
-            <button className="button button-secondary" disabled={pagina <= 1} onClick={() => setPagina((actual) => Math.max(1, actual - 1))} type="button">
-              <Icon name="arrow-left" size={16} /> Anterior
-            </button>
-            <span>Página {datos.pagina} de {totalPaginas} · {datos.total} expedientes</span>
-            <button className="button button-secondary" disabled={pagina >= totalPaginas} onClick={() => setPagina((actual) => actual + 1)} type="button">
-              Siguiente <Icon name="arrow-right" size={16} />
-            </button>
-          </nav>
+          <Pagination
+            ariaLabel="Paginación de acreditaciones"
+            onAnterior={() => setPagina((actual) => Math.max(1, actual - 1))}
+            onSiguiente={() => setPagina((actual) => actual + 1)}
+            pagina={datos.pagina}
+            sustantivo="expedientes"
+            total={datos.total}
+            totalPaginas={totalPaginas}
+          />
         </>
       )}
     </div>
