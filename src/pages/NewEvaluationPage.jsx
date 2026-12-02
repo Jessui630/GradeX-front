@@ -18,6 +18,26 @@ import { erroresDeCampo, mensajeDeError } from '../lib/errors'
 import { claveIdempotencia } from '../lib/idempotencia'
 
 const PASOS = ['Categoría', 'Producto', 'Evidencia', 'Revisión']
+
+const ICONOS_CATEGORIA = {
+  coleccionables: 'gift',
+  'computadoras y componentes': 'cpu',
+  consolas: 'gamepad',
+  laptops: 'laptop',
+  ropa: 'shirt',
+  sneakers: 'footprints',
+  tcg: 'layers',
+  telefonos: 'smartphone',
+}
+
+function iconoCategoria(nombre) {
+  const clave = (nombre ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+  return ICONOS_CATEGORIA[clave] ?? 'box'
+}
 const MAX_ARCHIVO = 8 * 1024 * 1024
 const EXTENSIONES = ['.jpg', '.jpeg', '.png', '.webp']
 
@@ -494,7 +514,7 @@ export function NewEvaluationPage() {
         <section className="panel-card">
           <div className="panel-card-heading">
             <span className="feature-icon">
-              <Icon name="box" size={23} />
+              <Icon name="tags" size={23} />
             </span>
             <div>
               <p className="card-kicker">Paso 1</p>
@@ -541,7 +561,7 @@ export function NewEvaluationPage() {
                   type="button"
                 >
                   <span className="category-option-icon">
-                    <Icon name="box" size={21} />
+                    <Icon name={iconoCategoria(categoria.nombre)} size={21} />
                   </span>
                   <span>
                     <strong>{categoria.nombre}</strong>
