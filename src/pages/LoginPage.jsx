@@ -160,10 +160,6 @@ export function LoginPage() {
               value={formulario.contrasena}
             />
 
-            <div className="auth-inline-link">
-              <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
-            </div>
-
             <button className="button button-primary button-block" disabled={enviando} type="submit">
               {enviando ? (
                 <>

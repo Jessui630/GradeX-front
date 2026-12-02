@@ -47,6 +47,7 @@ describe('NotificationsPage', () => {
     })
 
     expect(await screen.findByText('Especialista asignado')).toBeInTheDocument()
+    expect(document.querySelector('.notification-icon-CAMBIO_ESTADO svg')).not.toBeNull()
     expect(screen.getByRole('link', { name: /Ver solicitud/ }))
       .toHaveAttribute('href', '/app/solicitudes/5')
 

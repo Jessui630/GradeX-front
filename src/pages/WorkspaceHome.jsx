@@ -77,7 +77,7 @@ export function WorkspaceHome() {
           <section className="quick-actions" aria-label="Acciones principales">
             <Link className="quick-action quick-action-primary" to="/app/evaluaciones/nueva">
               <span className="quick-action-icon">
-                <Icon name="spark" size={23} />
+                <Icon name="file-plus" size={23} />
               </span>
               <span>
                 <strong>Nueva evaluación</strong>
@@ -87,7 +87,7 @@ export function WorkspaceHome() {
             </Link>
             <Link className="quick-action" to="/app/solicitudes">
               <span className="quick-action-icon">
-                <Icon name="clipboard" size={23} />
+                <Icon name="clipboard-list" size={23} />
               </span>
               <span>
                 <strong>Mis solicitudes</strong>
@@ -97,7 +97,7 @@ export function WorkspaceHome() {
             </Link>
             <Link className="quick-action" to="/app/certificados">
               <span className="quick-action-icon">
-                <Icon name="certificate" size={23} />
+                <Icon name="award" size={23} />
               </span>
               <span>
                 <strong>Mis certificados</strong>
@@ -109,7 +109,7 @@ export function WorkspaceHome() {
 
           <section aria-label="Resumen de actividad" className="dashboard-stats">
             <article className="stat-card">
-              <span className="feature-icon"><Icon name="clipboard" size={20} /></span>
+              <span className="feature-icon"><Icon name="clipboard-list" size={20} /></span>
               <div><strong>{recientes?.total ?? 0}</strong><span>Solicitudes totales</span></div>
             </article>
             <article className="stat-card">
@@ -117,7 +117,7 @@ export function WorkspaceHome() {
               <div><strong>{resumen.borradores}</strong><span>Borradores</span></div>
             </article>
             <article className="stat-card">
-              <span className="feature-icon"><Icon name="certificate" size={20} /></span>
+              <span className="feature-icon"><Icon name="award" size={20} /></span>
               <div><strong>{resumen.certificados}</strong><span>Certificados</span></div>
             </article>
           </section>
@@ -162,7 +162,7 @@ export function WorkspaceHome() {
             {esEspecialista ? (
               <Link className="quick-action quick-action-primary" to="/app/especialista">
                 <span className="quick-action-icon">
-                  <Icon name="clipboard" size={23} />
+                  <Icon name="clipboard-list" size={23} />
                 </span>
                 <span>
                   <strong>Mis asignaciones</strong>
@@ -174,7 +174,7 @@ export function WorkspaceHome() {
             {esAdministrador ? (
               <Link className="quick-action quick-action-primary" to="/app/administracion">
                 <span className="quick-action-icon">
-                  <Icon name="settings" size={23} />
+                  <Icon name="shield-check" size={23} />
                 </span>
                 <span>
                   <strong>Panel administrativo</strong>
@@ -207,3 +207,4 @@ export function WorkspaceHome() {
     </div>
   )
 }
+

@@ -138,7 +138,7 @@ export function ProfilePage() {
       <div className="detail-layout">
         <section className="panel-card">
           <div className="panel-card-heading">
-            <span className="feature-icon"><Icon name="user" size={22} /></span>
+            <span className="feature-icon"><Icon name="user-round" size={22} /></span>
             <div>
               <p className="card-kicker">Datos</p>
               <h2>Información de la cuenta</h2>
@@ -226,17 +226,7 @@ export function ProfilePage() {
           </form>
         </section>
       </div>
-
-      <section className="panel-card profile-note">
-        <Icon name="shield" size={20} />
-        <div>
-          <h2>Roles protegidos</h2>
-          <p>
-            Los roles y el correo solo pueden modificarse mediante los flujos
-            administrativos autorizados. El perfil no permite escalamiento de privilegios.
-          </p>
-        </div>
-      </section>
     </div>
   )
 }
+
