@@ -207,6 +207,28 @@ describe('RequestDetailPage', () => {
     expect(screen.getByText('Sin valor')).toBeInTheDocument()
   })
 
+  it('trunca visualmente nombres de archivo largos y conserva el nombre completo en title', async () => {
+    const nombreLargo = `UHZC-${'9SQ9tnGZ7I'.repeat(24)}.png`
+    obtenerCertificadoSolicitud.mockResolvedValue(null)
+    obtenerSolicitud.mockResolvedValue({
+      ...detalleBase,
+      evidencias: [{
+        idEvidencia: 1,
+        nombre: 'Vista general',
+        nombreOriginal: nombreLargo,
+        tamanoBytes: 2048,
+      }],
+    })
+    renderWithAuth(<RequestDetailPage id="5" />, {
+      route: '/app/solicitudes/5',
+      usuario: { idUsuario: 1, roles: ['Solicitante'] },
+    })
+
+    const nombre = await screen.findByTitle(nombreLargo)
+    expect(nombre).toHaveClass('file-name')
+    expect(nombre).toHaveTextContent(nombreLargo)
+  })
+
   it('copia el enlace de verificación, gestiona su error e imprime', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)

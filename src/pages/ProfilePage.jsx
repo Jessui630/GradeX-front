@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '../components/Icon'
+import { InstallPwaButton } from '../components/InstallPwa'
 import { PageLoader } from '../components/PageState'
 import { TextField } from '../components/TextField'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../features/auth/auth-context'
 import { etiquetaRol } from '../features/auth/roles'
+import { usePwaInstall } from '../features/pwa/usePwaInstall'
 import {
   actualizarPerfil,
   cambiarContrasena,
@@ -15,6 +18,7 @@ import { erroresDeCampo, mensajeDeError } from '../lib/errors'
 
 export function ProfilePage() {
   const { usuario, refrescarSesion, cerrarSesion } = useAuth()
+  const { instalada } = usePwaInstall()
   const navigate = useNavigate()
   const [perfil, setPerfil] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -22,6 +26,7 @@ export function ProfilePage() {
   const [mensaje, setMensaje] = useState('')
   const [errores, setErrores] = useState({})
   const [guardando, setGuardando] = useState(false)
+  const [saliendo, setSaliendo] = useState(false)
   const [nombreCompleto, setNombreCompleto] = useState('')
   const [recibirNotificaciones, setRecibirNotificaciones] = useState(true)
   const [contrasenaActual, setContrasenaActual] = useState('')
@@ -106,6 +111,16 @@ export function ProfilePage() {
   }
 
   if (cargando) return <PageLoader label="Cargando tu perfil…" />
+
+  async function salir() {
+    setSaliendo(true)
+    try {
+      await cerrarSesion()
+    } catch {
+      // La sesión local se limpia aunque el servidor no responda.
+    }
+    await navigate('/login', { replace: true })
+  }
 
   return (
     <div className="workspace-page profile-page">
@@ -226,6 +241,44 @@ export function ProfilePage() {
           </form>
         </section>
       </div>
+
+      <section className="panel-card profile-app-card">
+        <div className="panel-card-heading">
+          <span className="feature-icon"><Icon name="settings" size={22} /></span>
+          <div>
+            <p className="card-kicker">Aplicación</p>
+            <h2>Preferencias y sesión</h2>
+          </div>
+        </div>
+        <div className="profile-app-actions">
+          <div className="profile-app-action">
+            <div>
+              <strong>Tema de la interfaz</strong>
+              <p className="field-hint">Cambia entre modo claro y oscuro.</p>
+            </div>
+            <ThemeToggle />
+          </div>
+          {!instalada ? (
+            <div className="profile-app-action">
+              <div>
+                <strong>Instalar GradeX</strong>
+                <p className="field-hint">Accede desde tu escritorio o pantalla de inicio.</p>
+              </div>
+              <InstallPwaButton />
+            </div>
+          ) : null}
+          <div className="profile-app-action">
+            <div>
+              <strong>Cerrar sesión</strong>
+              <p className="field-hint">Finaliza la sesión en este dispositivo.</p>
+            </div>
+            <button className="button button-secondary" disabled={saliendo} onClick={salir} type="button">
+              <Icon name="log-out" size={16} />
+              {saliendo ? 'Saliendo.' : 'Cerrar sesión'}
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

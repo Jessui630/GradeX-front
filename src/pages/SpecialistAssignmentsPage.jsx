@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { EmptyState, ErrorState, PageLoader } from '../components/PageState'
+import { Pagination } from '../components/Pagination'
 import { StatusBadge } from '../components/StatusBadge'
 import { listarAsignaciones } from '../features/especialista/especialista.api'
 import { formatearFecha } from '../features/solicitudes/solicitudFormato'
@@ -130,34 +131,21 @@ export function SpecialistAssignmentsPage() {
               </Link>
             ))}
           </div>
-          <nav aria-label="Paginación de asignaciones" className="pagination">
-            <button
-              className="button button-secondary"
-              disabled={pagina <= 1}
-              onClick={() => {
-                setCargando(true)
-                setPagina((actual) => Math.max(1, actual - 1))
-              }}
-              type="button"
-            >
-              <Icon name="arrow-left" size={16} /> Anterior
-            </button>
-            <span>
-              Página {datos.pagina} de {totalPaginas} · {datos.total} asignación
-              {datos.total === 1 ? '' : 'es'}
-            </span>
-            <button
-              className="button button-secondary"
-              disabled={pagina >= totalPaginas}
-              onClick={() => {
-                setCargando(true)
-                setPagina((actual) => actual + 1)
-              }}
-              type="button"
-            >
-              Siguiente <Icon name="arrow-right" size={16} />
-            </button>
-          </nav>
+          <Pagination
+            ariaLabel="Paginación de asignaciones"
+            onAnterior={() => {
+              setCargando(true)
+              setPagina((actual) => Math.max(1, actual - 1))
+            }}
+            onSiguiente={() => {
+              setCargando(true)
+              setPagina((actual) => actual + 1)
+            }}
+            pagina={datos.pagina}
+            sustantivo={datos.total === 1 ? 'asignación' : 'asignaciones'}
+            total={datos.total}
+            totalPaginas={totalPaginas}
+          />
         </>
       )}
     </div>

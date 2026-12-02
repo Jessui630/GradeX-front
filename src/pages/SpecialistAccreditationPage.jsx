@@ -398,14 +398,16 @@ export function SpecialistAccreditationPage() {
                 <li key={documento.idDocumento}>
                   <span className="feature-icon"><Icon name="certificate" size={18} /></span>
                   <div>
-                    <strong>{documento.nombreOriginal}</strong>
+                    <strong className="file-name" title={documento.nombreOriginal}>
+                      {documento.nombreOriginal}
+                    </strong>
                     <small>
                       {TIPOS_DOCUMENTO.find(([tipo]) => tipo === documento.tipoDocumento)?.[1] ?? documento.tipoDocumento}
                       {documento.categoria ? ` · ${documento.categoria}` : ''}
                       {' · '}{formatearFecha(documento.fechaCarga)}
                     </small>
                   </div>
-                  <button className="icon-button" disabled={descargando === documento.idDocumento} onClick={() => descargar(documento)} type="button">
+                  <button aria-label={`Descargar ${documento.nombreOriginal}`} className="icon-button" disabled={descargando === documento.idDocumento} onClick={() => descargar(documento)} type="button">
                     <Icon name="download" size={16} />
                   </button>
                   {puedeEditar ? (

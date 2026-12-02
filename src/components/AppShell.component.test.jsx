@@ -4,10 +4,15 @@ import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppShell } from './AppShell'
 import { contarNoLeidas } from '../features/notificaciones/notificaciones.api'
+import { obtenerMiAcreditacion } from '../features/acreditaciones/acreditaciones.api'
 import { renderWithAuth } from '../testing/renderWithAuth'
 
 vi.mock('../features/notificaciones/notificaciones.api', () => ({
   contarNoLeidas: vi.fn(),
+}))
+
+vi.mock('../features/acreditaciones/acreditaciones.api', () => ({
+  obtenerMiAcreditacion: vi.fn(),
 }))
 
 function RutasApp() {
@@ -24,6 +29,7 @@ function RutasApp() {
 describe('AppShell', () => {
   beforeEach(() => {
     contarNoLeidas.mockReset().mockResolvedValue({ noLeidas: 2 })
+    obtenerMiAcreditacion.mockReset().mockResolvedValue({ estadoAcreditacion: 'ACREDITADO' })
   })
 
   it('muestra la navegación de todos los roles y el contador de avisos', async () => {
@@ -41,13 +47,15 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: /Nueva evaluación/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Mis solicitudes/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Mis certificados/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Asignaciones/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Administración/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Perfil/ })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: /Notificaciones/ }))
-      .toBeInTheDocument()
-    expect(await screen.findByText('2')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /Asignaciones/ }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: /Administración/ }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: /Perfil/ }).length).toBeGreaterThan(0)
+    expect((await screen.findAllByRole('link', { name: /Notificaciones/ })).length)
+      .toBeGreaterThan(0)
+    expect((await screen.findAllByText('2')).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Menú de cuenta' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Navegación principal móvil' }))
+      .toBeInTheDocument()
   })
 })
 

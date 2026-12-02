@@ -218,10 +218,12 @@ test('registro, sesión, nueva evaluación, evidencia, envío, consulta y logout
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: test.info().outputPath('07-mobile.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Abrir menú' }).click()
-  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible()
-  await page.screenshot({ path: test.info().outputPath('11-mobile-menu.png'), fullPage: true })
+  const mobileNav = page.getByRole('navigation', { name: 'Navegación principal móvil' })
+  await expect(mobileNav.getByRole('link', { name: 'Perfil' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('11-mobile-nav.png'), fullPage: true })
 
+  await mobileNav.getByRole('link', { name: 'Perfil' }).click()
+  await expect(page.getByRole('heading', { name: 'Perfil' })).toBeVisible()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.goto('/app')

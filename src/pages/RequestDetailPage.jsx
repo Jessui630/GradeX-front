@@ -386,11 +386,17 @@ export function RequestDetailPage({ id }) {
             {detalle.evidencias.map((evidencia) => (
               <div className="evidence-detail" key={evidencia.idEvidencia}>
                 <EvidencePreview evidencia={evidencia} idSolicitud={detalle.idSolicitud} />
-                <div>
+                <div className="evidence-copy">
                   <strong>{evidencia.nombre}</strong>
                   {evidencia.descripcion ? <p>{evidencia.descripcion}</p> : null}
-                  <small>
-                    {evidencia.nombreOriginal ?? 'Archivo'} · {formatearTamano(evidencia.tamanoBytes)}
+                  <small className="file-meta">
+                    <span
+                      className="file-name"
+                      title={evidencia.nombreOriginal ?? 'Archivo'}
+                    >
+                      {evidencia.nombreOriginal ?? 'Archivo'}
+                    </span>
+                    <span className="file-size">· {formatearTamano(evidencia.tamanoBytes)}</span>
                   </small>
                 </div>
               </div>
