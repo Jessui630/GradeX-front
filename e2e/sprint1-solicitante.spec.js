@@ -148,8 +148,30 @@ test('registro, sesión, nueva evaluación, evidencia, envío, consulta y logout
 
   await page.getByRole('link', { name: 'Nueva evaluación' }).first().click()
   await expect(page).toHaveURL(/\/app\/evaluaciones\/nueva$/)
+  await expect(page.getByRole('heading', { name: 'Elige una categoría' })).toBeVisible()
+  const iconosCategoria = await page.locator('.category-option-icon path')
+    .evaluateAll((nodos) => nodos.map((nodo) => nodo.getAttribute('d')))
+  expect(new Set(iconosCategoria).size).toBe(iconosCategoria.length)
+  await page.screenshot({ path: test.info().outputPath('11a-paso-categoria-light.png'), fullPage: true })
+  await page.locator('.workspace-header-actions .theme-toggle').click()
+  await page.waitForTimeout(500)
+  const pasoPendienteOscuro = await page.locator('.stepper-item.is-pending').first().evaluate((el) => ({
+    fondo: getComputedStyle(el).backgroundColor,
+    texto: getComputedStyle(el).color,
+  }))
+  expect(pasoPendienteOscuro.fondo).not.toBe('rgb(255, 255, 255)')
+  expect(pasoPendienteOscuro.fondo).not.toBe('rgba(255, 255, 255, 0.6)')
+  await page.screenshot({ path: test.info().outputPath('11b-paso-categoria-dark.png'), fullPage: true })
+  await page.locator('.workspace-header-actions .theme-toggle').click()
+  await page.waitForTimeout(400)
+
   await page.getByRole('button', { name: /Sneakers/ }).click()
   await expect(page.getByRole('heading', { name: 'Datos del producto' })).toBeVisible()
+  await page.locator('.workspace-header-actions .theme-toggle').click()
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: test.info().outputPath('12b-paso-producto-dark.png'), fullPage: true })
+  await page.locator('.workspace-header-actions .theme-toggle').click()
+  await page.waitForTimeout(400)
   await page.screenshot({ path: test.info().outputPath('12-paso-producto.png'), fullPage: true })
 
   await page.getByLabel(/Nombre del producto/).fill('Producto UI Sprint 1')
