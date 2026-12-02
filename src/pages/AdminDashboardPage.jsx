@@ -6,10 +6,10 @@ import { AdminCatalogPage } from './AdminCatalogPage'
 import { AdminSpecialistsPage } from './AdminSpecialistsPage'
 
 const SECCIONES = [
-  { id: 'asignaciones', etiqueta: 'Asignaciones', icon: 'clipboard' },
-  { id: 'acreditaciones', etiqueta: 'Acreditaciones', icon: 'shield' },
+  { id: 'asignaciones', etiqueta: 'Asignaciones', icon: 'clipboard-list' },
+  { id: 'acreditaciones', etiqueta: 'Acreditaciones', icon: 'badge-check' },
   { id: 'especialistas', etiqueta: 'Especialistas', icon: 'users' },
-  { id: 'catalogo', etiqueta: 'Catálogo', icon: 'box' },
+  { id: 'catalogo', etiqueta: 'Catálogo', icon: 'tags' },
 ]
 
 export function AdminDashboardPage() {
@@ -46,3 +46,4 @@ export function AdminDashboardPage() {
     </div>
   )
 }
+

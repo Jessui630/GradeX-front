@@ -56,6 +56,8 @@ describe('ProfilePage', () => {
     })
 
     expect(await screen.findByRole('heading', { name: 'Perfil' })).toBeInTheDocument()
+    expect(screen.queryByText('Roles protegidos')).not.toBeInTheDocument()
+    expect(screen.queryByText(/escalamiento de privilegios/i)).not.toBeInTheDocument()
     const nombre = screen.getByLabelText('Nombre completo')
     await user.clear(nombre)
     await user.type(nombre, 'Usuario actualizado')

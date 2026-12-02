@@ -73,7 +73,7 @@ export function UserMenu({ usuario, saliendo, onLogout }) {
             role="menuitem"
             type="button"
           >
-            <Icon name="logout" size={17} />
+            <Icon name="log-out" size={17} />
             {saliendo ? 'Saliendo…' : 'Cerrar sesión'}
           </button>
         </div>
@@ -81,3 +81,4 @@ export function UserMenu({ usuario, saliendo, onLogout }) {
     </div>
   )
 }
+
