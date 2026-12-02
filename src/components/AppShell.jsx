@@ -1,42 +1,47 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
 import { InstallPwaButton } from '../components/InstallPwa'
+import { MobileBottomNav } from '../components/MobileBottomNav'
 import { NotificationsLink } from '../components/NotificationsLink'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { UserMenu } from '../components/UserMenu'
+import { obtenerMiAcreditacion } from '../features/acreditaciones/acreditaciones.api'
 import { useAuth } from '../features/auth/auth-context'
-import { etiquetaRol, ROLE, tieneRol } from '../features/auth/roles'
-import { iniciales } from '../lib/iniciales'
+import { ROLE, tieneRol } from '../features/auth/roles'
+import { enlacesEscritorio, enlacesMoviles } from '../features/navigation/workspaceNavigation'
 
 export function AppShell() {
   const { usuario, cerrarSesion, errorSesion } = useAuth()
   const navigate = useNavigate()
-  const [menuAbierto, setMenuAbierto] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
   const [errorNavegacion, setErrorNavegacion] = useState('')
+  const [estadoAcreditacion, setEstadoAcreditacion] = useState(null)
   const logoutEnCursoRef = useRef(false)
 
-  const enlaces = [{ to: '/app', label: 'Resumen', icon: 'layout-dashboard', end: true }]
+  useEffect(() => {
+    let activo = true
+    if (!tieneRol(usuario, ROLE.ESPECIALISTA)) {
+      return undefined
+    }
 
-  if (tieneRol(usuario, ROLE.SOLICITANTE)) {
-    enlaces.push({
-      to: '/app/evaluaciones/nueva',
-      label: 'Nueva evaluación',
-      icon: 'file-plus',
-    })
-    enlaces.push({ to: '/app/solicitudes', label: 'Mis solicitudes', icon: 'clipboard-list' })
-    enlaces.push({ to: '/app/certificados', label: 'Mis certificados', icon: 'award' })
-  }
-  if (tieneRol(usuario, ROLE.ESPECIALISTA)) {
-    enlaces.push({ to: '/app/especialista', label: 'Asignaciones', icon: 'clipboard-list' })
-    enlaces.push({ to: '/app/especialista/acreditacion', label: 'Mi acreditación', icon: 'badge-check' })
-  }
-  if (tieneRol(usuario, ROLE.ADMINISTRADOR)) {
-    enlaces.push({ to: '/app/administracion', label: 'Administración', icon: 'shield-check' })
-  }
-  enlaces.push({ to: '/app/perfil', label: 'Perfil', icon: 'user-round' })
+    obtenerMiAcreditacion()
+      .then((datos) => {
+        if (activo) setEstadoAcreditacion(datos?.estadoAcreditacion ?? null)
+      })
+      .catch(() => {
+        if (activo) setEstadoAcreditacion(null)
+      })
+
+    return () => {
+      activo = false
+    }
+  }, [usuario])
+
+  const especialistaAcreditado = estadoAcreditacion === 'ACREDITADO'
+  const enlaces = enlacesEscritorio(usuario, especialistaAcreditado)
+  const enlacesMobile = enlacesMoviles(usuario, especialistaAcreditado)
 
   async function salir() {
     if (logoutEnCursoRef.current) return
@@ -67,61 +72,27 @@ export function AppShell() {
 
       <header className="workspace-header">
         <Brand to="/app" />
-        <button
-          aria-controls="navegacion-principal"
-          aria-expanded={menuAbierto}
-          aria-label={menuAbierto ? 'Cerrar menú' : 'Abrir menú'}
-          className="icon-button menu-toggle"
-          onClick={() => setMenuAbierto((abierto) => !abierto)}
-          type="button"
-        >
-          <Icon name={menuAbierto ? 'close' : 'menu'} />
-        </button>
 
-        <nav
-          aria-label="Navegación principal"
-          className={`workspace-nav${menuAbierto ? ' is-open' : ''}`}
-          id="navegacion-principal"
-        >
+        <nav aria-label="Navegación principal" className="workspace-nav" id="navegacion-principal">
           {enlaces.map((enlace) => (
             <NavLink
               className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
               end={enlace.end}
               key={enlace.to}
-              onClick={() => setMenuAbierto(false)}
               to={enlace.to}
             >
               <Icon name={enlace.icon} size={18} />
               {enlace.label}
             </NavLink>
           ))}
-          <NotificationsLink onClick={() => setMenuAbierto(false)} />
-
-          <div className="mobile-account">
-            <div className="mobile-account-identity">
-              <span aria-hidden="true" className="avatar">
-                {iniciales(usuario?.nombreCompleto ?? '')}
-              </span>
-              <span>
-                <strong>{usuario?.nombreCompleto}</strong>
-                <small>{usuario?.roles?.map(etiquetaRol).join(' · ')}</small>
-              </span>
-            </div>
-            <button
-              className="nav-link nav-logout"
-              disabled={saliendo}
-              onClick={salir}
-              type="button"
-            >
-              <Icon name="log-out" size={18} />
-              {saliendo ? 'Saliendo…' : 'Cerrar sesión'}
-            </button>
-          </div>
+          <NotificationsLink />
         </nav>
 
         <div className="workspace-header-actions">
-          <InstallPwaButton compact />
-          <ThemeToggle />
+          <div className="sidebar-control-row">
+            <InstallPwaButton compact />
+            <ThemeToggle />
+          </div>
           <UserMenu onLogout={salir} saliendo={saliendo} usuario={usuario} />
         </div>
       </header>
@@ -148,7 +119,8 @@ export function AppShell() {
         <span>GradeX · Evaluación de originalidad</span>
         <Link to="/">Inicio</Link>
       </footer>
+
+      <MobileBottomNav enlaces={enlacesMobile} />
     </div>
   )
 }
-

@@ -11,6 +11,7 @@ export function EvidencePreview({
   const [url, setUrl] = useState(null)
   const [error, setError] = useState(false)
   const idEvidencia = evidencia?.idEvidencia
+  const nombreVisible = evidencia?.nombreOriginal ?? evidencia?.nombre ?? 'Evidencia'
 
   useEffect(() => {
     if (!idSolicitud || !idEvidencia) return undefined
@@ -39,7 +40,7 @@ export function EvidencePreview({
   return (
     <div className={`evidence-preview ${className}`}>
       {url ? (
-        <img alt={`Evidencia ${evidencia?.nombre ?? ''}`} loading="lazy" src={url} />
+        <img alt={`Evidencia ${nombreVisible}`} loading="lazy" src={url} />
       ) : error ? (
         <span className="evidence-preview-error">
           <Icon name="alert" size={20} /> No se pudo cargar
@@ -47,8 +48,8 @@ export function EvidencePreview({
       ) : (
         <span className="spinner" />
       )}
-      <span className="evidence-preview-label">
-        {evidencia?.nombre ?? 'Evidencia'}
+      <span className="evidence-preview-label" title={nombreVisible}>
+        {nombreVisible}
       </span>
     </div>
   )

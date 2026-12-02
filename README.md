@@ -72,6 +72,14 @@ La navegación del solicitante se limita a Resumen, Nueva evaluación, Mis solic
 - Limitaciones inevitables del navegador: la restauración de pestañas, la reapertura de una PWA instalada y algunos modos de suspensión pueden conservar cookies de contexto; en esos casos la sesión sigue siendo válida hasta el vencimiento del servidor o hasta cerrar sesión. GradeX no puede forzar el borrado de cookies de un contexto que el sistema operativo mantiene vivo.
 - No existe recuperación de contraseña por correo. El cambio de contraseña se realiza únicamente desde `/app/perfil` con la sesión autenticada.
 
+## Navegación responsive y archivos
+
+- Desde 961 px se conserva el menú lateral de escritorio. Instalar y cambiar tema comparten fila; el perfil queda debajo.
+- Hasta 960 px la navegación principal se convierte en una barra inferior fija solo de iconos, con `aria-label`, `aria-current`, foco visible y `env(safe-area-inset-bottom)`. Las opciones se calculan por rol y un especialista pendiente no ve accesos operativos.
+- Tema, instalación PWA y cierre de sesión siguen disponibles en el encabezado compacto y en `/app/perfil`.
+- La paginación usa flechas compactas con `aria-label="Anterior"` y `aria-label="Siguiente"`; el indicador de página y total permanece visible.
+- Los nombres de evidencia y documentos se truncan visualmente, conservan el nombre original completo en `title` y nunca deben provocar scroll horizontal. No se altera el nombre almacenado.
+
 ## Servidor de producción Node 24
 
 `server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). La conexión saliente se construye únicamente con el protocolo, hostname y puerto validados de `BACKEND_ORIGIN`; la solicitud del cliente solo aporta método, ruta API, query string, cuerpo y cabeceras legítimas. El proxy rechaza destinos absolutos, protocol-relative, rutas fuera de `/api`, separadores codificados y no sigue redirecciones. Elimina los encabezados hop-by-hop conocidos y los declarados dinámicamente en `Connection`, tanto en solicitudes como en respuestas; los campos críticos declarados hop-by-hop no se conservan. Regenera `X-Forwarded-For` y `X-Forwarded-Proto`, y no propaga `X-Forwarded-Host` porque GradeX-back no lo consume. Las query strings codificadas se conservan; el backslash literal se rechaza por política. `BACKEND_ORIGIN` debe usar HTTPS fuera de loopback. HTTP solo se admite en loopback con `NODE_ENV=development` o `NODE_ENV=test`; producción, un entorno desconocido o la ausencia de `NODE_ENV` rechazan HTTP, incluso en loopback. Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
