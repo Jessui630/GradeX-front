@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { EmptyState, PageLoader } from '../components/PageState'
 import {
@@ -62,6 +62,31 @@ export function AdminCatalogPage() {
   const [marcaForm, setMarcaForm] = useState(MARCA_INICIAL)
   const [criterioForm, setCriterioForm] = useState(CRITERIO_INICIAL)
   const [requisitosError, setRequisitosError] = useState('')
+  const [buscarMarca, setBuscarMarca] = useState('')
+  const [paginaMarcas, setPaginaMarcas] = useState(1)
+  const [buscarVinculo, setBuscarVinculo] = useState('')
+  const [paginaVinculos, setPaginaVinculos] = useState(1)
+
+  const marcasFiltradas = useMemo(() => {
+    const texto = buscarMarca.trim().toLocaleLowerCase('es-MX')
+    return texto
+      ? marcas.filter((marca) => marca.nombre.toLocaleLowerCase('es-MX').includes(texto))
+      : marcas
+  }, [marcas, buscarMarca])
+  const totalPaginasMarcas = Math.max(1, Math.ceil(marcasFiltradas.length / 20))
+  const marcasPagina = marcasFiltradas.slice((paginaMarcas - 1) * 20, paginaMarcas * 20)
+
+  const vinculosFiltrados = useMemo(() => {
+    const texto = buscarVinculo.trim().toLocaleLowerCase('es-MX')
+    return texto
+      ? marcas.filter((marca) => marca.nombre.toLocaleLowerCase('es-MX').includes(texto))
+      : marcas
+  }, [marcas, buscarVinculo])
+  const totalPaginasVinculos = Math.max(1, Math.ceil(vinculosFiltrados.length / 20))
+  const vinculosPagina = vinculosFiltrados.slice(
+    (paginaVinculos - 1) * 20,
+    paginaVinculos * 20,
+  )
 
   useEffect(() => {
     let activo = true
@@ -448,8 +473,21 @@ export function AdminCatalogPage() {
               <h2>Marcas y vínculos</h2>
             </div>
           </div>
-          <ul className="admin-list">
-            {marcas.map((marca) => (
+          <div className="admin-filter">
+            <Icon name="search" size={16} />
+            <input
+              aria-label="Buscar marca"
+              onChange={(evento) => {
+                setBuscarMarca(evento.target.value)
+                setPaginaMarcas(1)
+              }}
+              placeholder="Buscar marca por nombre"
+              value={buscarMarca}
+            />
+            <span>{marcasFiltradas.length} marcas</span>
+          </div>
+          <ul className="admin-list admin-list-scroll">
+            {marcasPagina.map((marca) => (
               <li key={marca.idMarca}>
                 <span className="admin-list-static">
                   <strong>{marca.nombre}</strong>
@@ -470,6 +508,25 @@ export function AdminCatalogPage() {
               </li>
             ))}
           </ul>
+          <nav aria-label="Paginación de marcas" className="pagination pagination-compact">
+            <button
+              className="button button-secondary button-small"
+              disabled={paginaMarcas <= 1}
+              onClick={() => setPaginaMarcas((actual) => Math.max(1, actual - 1))}
+              type="button"
+            >
+              <Icon name="arrow-left" size={14} /> Anterior
+            </button>
+            <span>Página {paginaMarcas} de {totalPaginasMarcas}</span>
+            <button
+              className="button button-secondary button-small"
+              disabled={paginaMarcas >= totalPaginasMarcas}
+              onClick={() => setPaginaMarcas((actual) => Math.min(totalPaginasMarcas, actual + 1))}
+              type="button"
+            >
+              Siguiente <Icon name="arrow-right" size={14} />
+            </button>
+          </nav>
 
           <form className="compact-form" onSubmit={guardarMarca}>
             <h3>{marcaForm.idMarca ? 'Editar marca' : 'Nueva marca'}</h3>
@@ -509,23 +566,57 @@ export function AdminCatalogPage() {
           {seleccionada ? (
             <div className="compact-form">
               <h3>Marcas de {categoriaActual?.nombre}</h3>
-              {marcas.map((marca) => {
-                const vinculo = categoriaMarcas.find(
-                  (item) => item.idMarca === marca.idMarca,
-                )
-                return (
-                  <label className="check-row" key={marca.idMarca}>
-                    <input
-                      checked={Boolean(vinculo?.activa)}
-                      disabled={guardando || !marca.activa}
-                      onChange={(evento) => alternarMarca(marca.idMarca, evento.target.checked)}
-                      type="checkbox"
-                    />
-                    {marca.nombre}
-                    {!marca.activa ? ' (inactiva)' : ''}
-                  </label>
-                )
-              })}
+              <div className="admin-filter">
+                <Icon name="search" size={16} />
+                <input
+                  aria-label="Buscar vínculo de marca"
+                  onChange={(evento) => {
+                    setBuscarVinculo(evento.target.value)
+                    setPaginaVinculos(1)
+                  }}
+                  placeholder="Buscar vínculo"
+                  value={buscarVinculo}
+                />
+                <span>{vinculosFiltrados.length}</span>
+              </div>
+              <div className="admin-list-scroll">
+                {vinculosPagina.map((marca) => {
+                  const vinculo = categoriaMarcas.find(
+                    (item) => item.idMarca === marca.idMarca,
+                  )
+                  return (
+                    <label className="check-row" key={marca.idMarca}>
+                      <input
+                        checked={Boolean(vinculo?.activa)}
+                        disabled={guardando || !marca.activa}
+                        onChange={(evento) => alternarMarca(marca.idMarca, evento.target.checked)}
+                        type="checkbox"
+                      />
+                      {marca.nombre}
+                      {!marca.activa ? ' (inactiva)' : ''}
+                    </label>
+                  )
+                })}
+              </div>
+              <nav aria-label="Paginación de vínculos" className="pagination pagination-compact">
+                <button
+                  className="button button-secondary button-small"
+                  disabled={paginaVinculos <= 1}
+                  onClick={() => setPaginaVinculos((actual) => Math.max(1, actual - 1))}
+                  type="button"
+                >
+                  Anterior
+                </button>
+                <span>Página {paginaVinculos} de {totalPaginasVinculos}</span>
+                <button
+                  className="button button-secondary button-small"
+                  disabled={paginaVinculos >= totalPaginasVinculos}
+                  onClick={() => setPaginaVinculos((actual) => Math.min(totalPaginasVinculos, actual + 1))}
+                  type="button"
+                >
+                  Siguiente
+                </button>
+              </nav>
             </div>
           ) : null}
         </section>
