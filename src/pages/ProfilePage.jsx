@@ -4,7 +4,6 @@ import { Icon } from '../components/Icon'
 import { InstallPwaButton } from '../components/InstallPwa'
 import { PageLoader } from '../components/PageState'
 import { TextField } from '../components/TextField'
-import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../features/auth/auth-context'
 import { etiquetaRol } from '../features/auth/roles'
 import { usePwaInstall } from '../features/pwa/usePwaInstall'
@@ -251,13 +250,6 @@ export function ProfilePage() {
           </div>
         </div>
         <div className="profile-app-actions">
-          <div className="profile-app-action">
-            <div>
-              <strong>Tema de la interfaz</strong>
-              <p className="field-hint">Cambia entre modo claro y oscuro.</p>
-            </div>
-            <ThemeToggle />
-          </div>
           {!instalada ? (
             <div className="profile-app-action">
               <div>
