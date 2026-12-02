@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { EmptyState, InlineError, PageLoader } from '../components/PageState'
+import { Pagination } from '../components/Pagination'
 import { RequestCard } from '../components/RequestCard'
 import { listarSolicitudes } from '../features/solicitudes/solicitudes.api'
 import { mensajeDeError } from '../lib/errors'
@@ -92,36 +93,23 @@ export function MyRequestsPage() {
               <RequestCard key={solicitud.idSolicitud} solicitud={solicitud} />
             ))}
           </div>
-          <nav aria-label="Paginación de solicitudes" className="pagination">
-            <button
-              className="button button-secondary"
-              disabled={pagina <= 1}
-              onClick={() => {
-                setCargando(true)
-                setError('')
-                setPagina((actual) => Math.max(1, actual - 1))
-              }}
-              type="button"
-            >
-              <Icon name="arrow-left" size={16} /> Anterior
-            </button>
-            <span>
-              Página {datos.pagina} de {totalPaginas} · {datos.total} solicitud
-              {datos.total === 1 ? '' : 'es'}
-            </span>
-            <button
-              className="button button-secondary"
-              disabled={pagina >= totalPaginas}
-              onClick={() => {
-                setCargando(true)
-                setError('')
-                setPagina((actual) => actual + 1)
-              }}
-              type="button"
-            >
-              Siguiente <Icon name="arrow-right" size={16} />
-            </button>
-          </nav>
+          <Pagination
+            ariaLabel="Paginación de solicitudes"
+            onAnterior={() => {
+              setCargando(true)
+              setError('')
+              setPagina((actual) => Math.max(1, actual - 1))
+            }}
+            onSiguiente={() => {
+              setCargando(true)
+              setError('')
+              setPagina((actual) => actual + 1)
+            }}
+            pagina={datos.pagina}
+            sustantivo={datos.total === 1 ? 'solicitud' : 'solicitudes'}
+            total={datos.total}
+            totalPaginas={totalPaginas}
+          />
         </>
       )}
     </div>

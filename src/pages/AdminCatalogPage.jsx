@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { EmptyState, PageLoader } from '../components/PageState'
+import { Pagination } from '../components/Pagination'
 import {
   actualizarCategoria,
   actualizarCriterio,
@@ -384,6 +385,7 @@ export function AdminCatalogPage() {
             {categorias.map((categoria) => (
               <li key={categoria.idCategoria}>
                 <button
+                  aria-pressed={seleccionada === categoria.idCategoria}
                   className={`admin-list-item${seleccionada === categoria.idCategoria ? ' is-selected' : ''}`}
                   onClick={() => {
                     setCargandoDetalle(true)
@@ -508,25 +510,14 @@ export function AdminCatalogPage() {
               </li>
             ))}
           </ul>
-          <nav aria-label="Paginación de marcas" className="pagination pagination-compact">
-            <button
-              className="button button-secondary button-small"
-              disabled={paginaMarcas <= 1}
-              onClick={() => setPaginaMarcas((actual) => Math.max(1, actual - 1))}
-              type="button"
-            >
-              <Icon name="arrow-left" size={14} /> Anterior
-            </button>
-            <span>Página {paginaMarcas} de {totalPaginasMarcas}</span>
-            <button
-              className="button button-secondary button-small"
-              disabled={paginaMarcas >= totalPaginasMarcas}
-              onClick={() => setPaginaMarcas((actual) => Math.min(totalPaginasMarcas, actual + 1))}
-              type="button"
-            >
-              Siguiente <Icon name="arrow-right" size={14} />
-            </button>
-          </nav>
+          <Pagination
+            ariaLabel="Paginación de marcas"
+            compact
+            onAnterior={() => setPaginaMarcas((actual) => Math.max(1, actual - 1))}
+            onSiguiente={() => setPaginaMarcas((actual) => Math.min(totalPaginasMarcas, actual + 1))}
+            pagina={paginaMarcas}
+            totalPaginas={totalPaginasMarcas}
+          />
 
           <form className="compact-form" onSubmit={guardarMarca}>
             <h3>{marcaForm.idMarca ? 'Editar marca' : 'Nueva marca'}</h3>
@@ -598,25 +589,14 @@ export function AdminCatalogPage() {
                   )
                 })}
               </div>
-              <nav aria-label="Paginación de vínculos" className="pagination pagination-compact">
-                <button
-                  className="button button-secondary button-small"
-                  disabled={paginaVinculos <= 1}
-                  onClick={() => setPaginaVinculos((actual) => Math.max(1, actual - 1))}
-                  type="button"
-                >
-                  Anterior
-                </button>
-                <span>Página {paginaVinculos} de {totalPaginasVinculos}</span>
-                <button
-                  className="button button-secondary button-small"
-                  disabled={paginaVinculos >= totalPaginasVinculos}
-                  onClick={() => setPaginaVinculos((actual) => Math.min(totalPaginasVinculos, actual + 1))}
-                  type="button"
-                >
-                  Siguiente
-                </button>
-              </nav>
+              <Pagination
+                ariaLabel="Paginación de vínculos"
+                compact
+                onAnterior={() => setPaginaVinculos((actual) => Math.max(1, actual - 1))}
+                onSiguiente={() => setPaginaVinculos((actual) => Math.min(totalPaginasVinculos, actual + 1))}
+                pagina={paginaVinculos}
+                totalPaginas={totalPaginasVinculos}
+              />
             </div>
           ) : null}
         </section>

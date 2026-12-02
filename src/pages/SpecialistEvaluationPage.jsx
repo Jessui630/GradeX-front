@@ -18,7 +18,7 @@ import {
   obtenerAsignacion,
   solicitarEvidencia,
 } from '../features/especialista/especialista.api'
-import { formatearFecha } from '../features/solicitudes/solicitudFormato'
+import { formatearFecha, formatearTamano } from '../features/solicitudes/solicitudFormato'
 import { erroresDeCampo, mensajeDeError } from '../lib/errors'
 
 const DICTAMENES = [
@@ -376,8 +376,21 @@ export function SpecialistEvaluationPage() {
                     evidencia={evidencia}
                     idSolicitud={detalle.idSolicitud}
                   />
-                  <strong>{evidencia.nombre}</strong>
-                  {evidencia.descripcion ? <p>{evidencia.descripcion}</p> : null}
+                  <div className="evidence-copy">
+                    <strong>{evidencia.nombre}</strong>
+                    {evidencia.descripcion ? <p>{evidencia.descripcion}</p> : null}
+                    <small className="file-meta">
+                      <span
+                        className="file-name"
+                        title={evidencia.nombreOriginal ?? 'Archivo'}
+                      >
+                        {evidencia.nombreOriginal ?? 'Archivo'}
+                      </span>
+                      {evidencia.tamanoBytes ? (
+                        <span className="file-size">· {formatearTamano(evidencia.tamanoBytes)}</span>
+                      ) : null}
+                    </small>
+                  </div>
                 </div>
               ))}
             </div>

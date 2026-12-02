@@ -533,6 +533,7 @@ export function NewEvaluationPage() {
             <div className="category-grid">
               {categorias.map((categoria) => (
                 <button
+                  aria-pressed={categoriaId === categoria.idCategoria}
                   className={`category-option${categoriaId === categoria.idCategoria ? ' is-selected' : ''}`}
                   disabled={Boolean(draft) && categoria.idCategoria !== categoriaId}
                   key={categoria.idCategoria}
@@ -546,7 +547,9 @@ export function NewEvaluationPage() {
                     <strong>{categoria.nombre}</strong>
                     <small>{categoria.descripcion ?? 'Categoría de producto'}</small>
                   </span>
-                  <Icon name="arrow-right" size={17} />
+                  {categoriaId === categoria.idCategoria
+                    ? <Icon name="check" size={17} />
+                    : <Icon name="arrow-right" size={17} />}
                 </button>
               ))}
             </div>

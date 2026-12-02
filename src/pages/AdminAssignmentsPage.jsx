@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { EmptyState, PageLoader } from '../components/PageState'
+import { Pagination } from '../components/Pagination'
 import { StatusBadge } from '../components/StatusBadge'
 import {
   asignarEspecialista,
@@ -141,6 +142,7 @@ export function AdminAssignmentsPage() {
           <div className="request-list">
             {datos.elementos.map((solicitud) => (
               <button
+                aria-pressed={seleccionada === solicitud.idSolicitud}
                 className={`request-card admin-request-select${seleccionada === solicitud.idSolicitud ? ' is-selected' : ''}`}
                 key={solicitud.idSolicitud}
                 onClick={() => seleccionar(solicitud.idSolicitud)}
@@ -161,6 +163,11 @@ export function AdminAssignmentsPage() {
                   </span>
                 </div>
                 <div className="request-card-meta">
+                  {seleccionada === solicitud.idSolicitud ? (
+                    <span className="selection-mark">
+                      <Icon name="check" size={13} /> Seleccionada
+                    </span>
+                  ) : null}
                   <span>{formatearFecha(solicitud.fechaSolicitud)}</span>
                   <span className="request-card-arrow"><Icon name="arrow-right" size={18} /></span>
                 </div>
@@ -244,31 +251,21 @@ export function AdminAssignmentsPage() {
       )}
 
       {datos ? (
-        <nav aria-label="Paginación de solicitudes" className="pagination">
-          <button
-            className="button button-secondary"
-            disabled={pagina <= 1}
-            onClick={() => {
-              setCargando(true)
-              setPagina((actual) => Math.max(1, actual - 1))
-            }}
-            type="button"
-          >
-            <Icon name="arrow-left" size={16} /> Anterior
-          </button>
-          <span>Página {datos.pagina} de {totalPaginas} · {datos.total} solicitudes</span>
-          <button
-            className="button button-secondary"
-            disabled={pagina >= totalPaginas}
-            onClick={() => {
-              setCargando(true)
-              setPagina((actual) => actual + 1)
-            }}
-            type="button"
-          >
-            Siguiente <Icon name="arrow-right" size={16} />
-          </button>
-        </nav>
+        <Pagination
+          ariaLabel="Paginación de solicitudes"
+          onAnterior={() => {
+            setCargando(true)
+            setPagina((actual) => Math.max(1, actual - 1))
+          }}
+          onSiguiente={() => {
+            setCargando(true)
+            setPagina((actual) => actual + 1)
+          }}
+          pagina={datos.pagina}
+          sustantivo="solicitudes"
+          total={datos.total}
+          totalPaginas={totalPaginas}
+        />
       ) : null}
     </div>
   )
