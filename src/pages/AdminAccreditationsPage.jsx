@@ -190,6 +190,8 @@ export function AdminAccreditationsPage() {
 
   const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / datos.tamanoPagina)) : 1
   const info = detalle ? infoEstado(detalle.acreditacion.estadoAcreditacion) : null
+  const estadoDetalle = detalle?.acreditacion.estadoAcreditacion
+  const estados = (...validos) => validos.includes(estadoDetalle)
 
   return (
     <div className="admin-section">
@@ -372,24 +374,36 @@ export function AdminAccreditationsPage() {
                   </div>
 
                   <div className="form-actions accreditation-actions">
-                    <button className="button button-secondary" disabled={Boolean(accionando)} onClick={() => accion('revision')} type="button">
-                      Iniciar revisión
-                    </button>
-                    <button className="button button-secondary" disabled={Boolean(accionando)} onClick={() => accion('correcciones')} type="button">
-                      Solicitar correcciones
-                    </button>
-                    <button className="button button-primary" disabled={Boolean(accionando) || categoriasAprobar.length === 0} onClick={() => accion('aprobar')} type="button">
-                      <Icon name="check" size={17} /> Aprobar categorías
-                    </button>
-                    <button className="button button-danger" disabled={Boolean(accionando)} onClick={() => accion('rechazar')} type="button">
-                      Rechazar
-                    </button>
-                    <button className="button button-danger" disabled={Boolean(accionando)} onClick={() => accion('suspender')} type="button">
-                      Suspender
-                    </button>
-                    <button className="button button-secondary" disabled={Boolean(accionando)} onClick={() => accion('reactivar')} type="button">
-                      Reactivar
-                    </button>
+                    {estados('PENDIENTE_REVISION', 'REQUIERE_CORRECCIONES') ? (
+                      <button className="button button-secondary" disabled={Boolean(accionando)} onClick={() => accion('revision')} type="button">
+                        Iniciar revisión
+                      </button>
+                    ) : null}
+                    {estados('PENDIENTE_REVISION', 'EN_REVISION') ? (
+                      <button className="button button-secondary" disabled={Boolean(accionando)} onClick={() => accion('correcciones')} type="button">
+                        Solicitar correcciones
+                      </button>
+                    ) : null}
+                    {estados('PENDIENTE_REVISION', 'EN_REVISION', 'REQUIERE_CORRECCIONES', 'ACREDITADO') ? (
+                      <button className="button button-primary" disabled={Boolean(accionando) || categoriasAprobar.length === 0} onClick={() => accion('aprobar')} type="button">
+                        <Icon name="check" size={17} /> Aprobar categorías
+                      </button>
+                    ) : null}
+                    {estados('PENDIENTE_REVISION', 'EN_REVISION', 'REQUIERE_CORRECCIONES') ? (
+                      <button className="button button-danger" disabled={Boolean(accionando)} onClick={() => accion('rechazar')} type="button">
+                        Rechazar
+                      </button>
+                    ) : null}
+                    {estados('ACREDITADO', 'EN_REVISION') ? (
+                      <button className="button button-danger" disabled={Boolean(accionando)} onClick={() => accion('suspender')} type="button">
+                        Suspender
+                      </button>
+                    ) : null}
+                    {estados('SUSPENDIDO') ? (
+                      <button className="button button-secondary" disabled={Boolean(accionando)} onClick={() => accion('reactivar')} type="button">
+                        Reactivar
+                      </button>
+                    ) : null}
                   </div>
 
                   {detalle.acreditacion.historial.length > 0 ? (

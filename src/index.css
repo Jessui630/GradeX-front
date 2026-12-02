@@ -4232,3 +4232,15 @@ body::before {
 .pagination-compact span {
   font-size: 0.76rem;
 }
+
+@media (max-width: 680px) {
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .stepper-item {
+    min-width: 0;
+  }
+}
