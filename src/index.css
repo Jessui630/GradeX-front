@@ -5753,3 +5753,123 @@ body {
 
 .admin-request-select.is-selected .request-card-meta .selection-mark { color: var(--selected-foreground); }
 
+
+/* Ajuste final: botón de tema cuadrado y stepper oscuro */
+@media (min-width: 961px) {
+  .sidebar-control-row .theme-toggle {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    padding: 0;
+    place-items: center;
+    line-height: 1;
+    justify-content: center;
+    align-self: center;
+  }
+
+  .sidebar-control-row .theme-toggle svg {
+    display: block;
+    margin: 0;
+  }
+
+  .sidebar-control-row .install-button {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+@media (max-width: 960px) {
+  .sidebar-control-row .theme-toggle {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    place-items: center;
+    line-height: 1;
+    justify-content: center;
+  }
+
+  .sidebar-control-row .theme-toggle svg {
+    display: block;
+    margin: 0;
+  }
+}
+
+.stepper-item {
+  color: var(--text-secondary);
+  border-color: var(--border-default);
+  background: var(--surface);
+}
+
+.stepper-number {
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  background: var(--surface-soft);
+}
+
+.stepper-item.is-current {
+  color: var(--selected-foreground);
+  border-color: var(--selected-border);
+  background:
+    linear-gradient(115deg, var(--surface-selected), var(--surface-elevated) 80%);
+  box-shadow: 0 8px 20px -18px rgba(43, 27, 84, 0.55);
+}
+
+.stepper-item.is-current .stepper-number {
+  color: var(--primary-foreground);
+  border-color: transparent;
+  background: var(--primary);
+}
+
+.stepper-item.is-complete {
+  color: var(--status-success);
+  border-color: var(--status-success-border);
+  background: var(--status-success-bg);
+}
+
+.stepper-item.is-complete .stepper-number {
+  color: #ffffff;
+  border-color: transparent;
+  background: var(--mint);
+}
+
+:root[data-theme='dark'] .stepper-item {
+  color: var(--text-secondary);
+  border-color: var(--border-default);
+  background: var(--surface);
+}
+
+:root[data-theme='dark'] .stepper-number {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+}
+
+:root[data-theme='dark'] .stepper-item.is-current {
+  color: var(--selected-foreground);
+  border-color: var(--selected-border);
+  background:
+    radial-gradient(circle at 90% 0%, rgba(196, 181, 253, 0.14), transparent 8rem),
+    linear-gradient(115deg, var(--surface-selected), #211833 82%);
+  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.85);
+}
+
+:root[data-theme='dark'] .stepper-item.is-current .stepper-number {
+  color: var(--primary-foreground);
+  border-color: transparent;
+  background: var(--primary);
+}
+
+:root[data-theme='dark'] .stepper-item.is-complete {
+  color: var(--status-success);
+  border-color: var(--status-success-border);
+  background: var(--status-success-bg);
+}
+
+:root[data-theme='dark'] .stepper-item.is-complete .stepper-number {
+  color: #10251f;
+  border-color: transparent;
+  background: var(--status-success);
+}
