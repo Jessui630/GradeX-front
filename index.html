@@ -10,18 +10,7 @@
       content="GradeX: evaluación profesional de originalidad de productos con especialistas acreditados y certificados verificables."
     />
     <link rel="apple-touch-icon" href="/pwa-192x192.png" />
-    <script>
-      (function () {
-        try {
-          var guardado = localStorage.getItem('gradex-theme');
-          var tema = guardado === 'light' || guardado === 'dark'
-            ? guardado
-            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-          document.documentElement.dataset.theme = tema;
-          document.documentElement.style.colorScheme = tema;
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <title>GradeX · Evaluación profesional de originalidad</title>
   </head>
   <body>
