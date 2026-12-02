@@ -54,6 +54,11 @@ export function AuthProvider({ children }) {
       await cerrarSesionApi()
     } finally {
       setUsuario(null)
+      try {
+        if ('caches' in window) await caches.delete('gradex-paginas')
+      } catch {
+        // La caché de navegación no debe conservar HTML autenticado tras el cierre.
+      }
     }
   }, [])
 

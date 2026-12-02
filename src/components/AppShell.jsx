@@ -2,7 +2,9 @@ import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
+import { InstallPwaButton } from '../components/InstallPwa'
 import { NotificationsLink } from '../components/NotificationsLink'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { UserMenu } from '../components/UserMenu'
 import { useAuth } from '../features/auth/auth-context'
 import { etiquetaRol, ROLE, tieneRol } from '../features/auth/roles'
@@ -29,6 +31,7 @@ export function AppShell() {
   }
   if (tieneRol(usuario, ROLE.ESPECIALISTA)) {
     enlaces.push({ to: '/app/especialista', label: 'Asignaciones', icon: 'clipboard' })
+    enlaces.push({ to: '/app/especialista/acreditacion', label: 'Mi acreditación', icon: 'shield' })
   }
   if (tieneRol(usuario, ROLE.ADMINISTRADOR)) {
     enlaces.push({ to: '/app/administracion', label: 'Administración', icon: 'settings' })
@@ -116,7 +119,11 @@ export function AppShell() {
           </div>
         </nav>
 
-        <UserMenu onLogout={salir} saliendo={saliendo} usuario={usuario} />
+        <div className="workspace-header-actions">
+          <InstallPwaButton compact />
+          <ThemeToggle />
+          <UserMenu onLogout={salir} saliendo={saliendo} usuario={usuario} />
+        </div>
       </header>
 
       {errorSesion ? (

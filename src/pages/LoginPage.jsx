@@ -4,6 +4,7 @@ import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
 import { PasswordField } from '../components/PasswordField'
 import { TextField } from '../components/TextField'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../features/auth/auth-context'
 import { validarInicioSesion } from '../features/auth/validation'
 import { erroresDeCampo, mensajeDeError } from '../lib/errors'
@@ -85,6 +86,7 @@ export function LoginPage() {
 
   return (
     <div className="auth-shell">
+      <div className="auth-theme"><ThemeToggle compact /></div>
       <aside className="auth-aside">
         <Brand light to="/" />
         <div className="auth-aside-copy">
@@ -117,7 +119,9 @@ export function LoginPage() {
           {registroExitoso ? (
             <div className="alert alert-success" role="status">
               <Icon name="check" size={18} />
-              Cuenta creada correctamente. Ya puedes iniciar sesión.
+              {location.state?.tipoCuenta === 'ESPECIALISTA'
+                ? 'Cuenta de especialista creada. Inicia sesión y completa tu acreditación.'
+                : 'Cuenta creada correctamente. Ya puedes iniciar sesión.'}
             </div>
           ) : null}
 
@@ -156,6 +160,10 @@ export function LoginPage() {
               value={formulario.contrasena}
             />
 
+            <div className="auth-inline-link">
+              <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
+            </div>
+
             <button className="button button-primary button-block" disabled={enviando} type="submit">
               {enviando ? (
                 <>
@@ -171,7 +179,7 @@ export function LoginPage() {
 
           <p className="auth-switch">
             ¿Todavía no tienes cuenta?{' '}
-            <Link to="/registro">Crear una cuenta de solicitante</Link>
+            <Link to="/registro">Crear una cuenta</Link>
           </p>
 
           <Link className="back-link" to="/">
