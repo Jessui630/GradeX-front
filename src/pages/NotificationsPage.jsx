@@ -24,7 +24,7 @@ export function NotificationsPage() {
 
   useEffect(() => {
     let activo = true
-    listarNotificaciones({ pagina, tamanoPagina: 20, soloNoLeidas })
+    listarNotificaciones({ pagina, tamanoPagina: 15, soloNoLeidas })
       .then((resultado) => {
         if (activo) setDatos(resultado)
       })

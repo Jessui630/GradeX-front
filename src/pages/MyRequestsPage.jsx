@@ -22,7 +22,7 @@ export function MyRequestsPage() {
   useEffect(() => {
     let activo = true
 
-    listarSolicitudes({ pagina, tamanoPagina: 8, estado: estado || undefined })
+    listarSolicitudes({ pagina, tamanoPagina: 10, estado: estado || undefined })
       .then((resultado) => {
         if (activo) setDatos(resultado)
       })

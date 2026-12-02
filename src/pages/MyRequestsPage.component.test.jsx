@@ -28,7 +28,7 @@ describe('MyRequestsPage', () => {
     listarSolicitudes.mockReset().mockResolvedValue({
       elementos: [solicitud],
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 1,
     })
   })
@@ -51,13 +51,13 @@ describe('MyRequestsPage', () => {
       .mockResolvedValueOnce({
         elementos: [solicitud],
         pagina: 1,
-        tamanoPagina: 8,
+        tamanoPagina: 10,
         total: 1,
       })
       .mockResolvedValueOnce({
         elementos: [],
         pagina: 1,
-        tamanoPagina: 8,
+        tamanoPagina: 10,
         total: 0,
       })
     const user = userEvent.setup()
@@ -70,7 +70,7 @@ describe('MyRequestsPage', () => {
 
     expect(listarSolicitudes).toHaveBeenLastCalledWith({
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       estado: 'BORRADOR',
     })
     expect(await screen.findByText('No hay solicitudes con este filtro'))
@@ -86,3 +86,4 @@ describe('MyRequestsPage', () => {
       .toHaveTextContent('Ocurrió un error inesperado')
   })
 })
+

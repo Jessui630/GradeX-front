@@ -33,7 +33,7 @@ export function AdminAssignmentsPage() {
 
   useEffect(() => {
     let activo = true
-    listarSolicitudesAsignacion({ pagina, tamanoPagina: 8, estado: estado || undefined })
+    listarSolicitudesAsignacion({ pagina, tamanoPagina: 10, estado: estado || undefined })
       .then((resultado) => {
         if (!activo) return
         setDatos(resultado)

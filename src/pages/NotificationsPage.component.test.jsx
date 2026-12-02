@@ -32,7 +32,7 @@ describe('NotificationsPage', () => {
     listarNotificaciones.mockReset().mockResolvedValue({
       elementos: [notificacion],
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       total: 1,
       noLeidas: 1,
     })
@@ -61,7 +61,7 @@ describe('NotificationsPage', () => {
     listarNotificaciones.mockResolvedValue({
       elementos: [],
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       total: 0,
       noLeidas: 0,
     })
@@ -76,7 +76,7 @@ describe('NotificationsPage', () => {
     listarNotificaciones.mockImplementation(async ({ pagina, soloNoLeidas }) => ({
       elementos: [notificacion],
       pagina,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       total: 40,
       noLeidas: soloNoLeidas ? 1 : 2,
     }))
@@ -85,17 +85,17 @@ describe('NotificationsPage', () => {
     })
 
     expect(await screen.findByText('Especialista asignado')).toBeInTheDocument()
-    expect(screen.getByText(/Página 1 de 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Página 1 de 3/)).toBeInTheDocument()
     expect(listarNotificaciones).toHaveBeenLastCalledWith({
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       soloNoLeidas: false,
     })
 
     await user.click(screen.getByRole('button', { name: /No leídas/ }))
     expect(listarNotificaciones).toHaveBeenLastCalledWith({
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       soloNoLeidas: true,
     })
     await screen.findByText('Especialista asignado')
@@ -103,14 +103,14 @@ describe('NotificationsPage', () => {
     await user.click(screen.getByRole('button', { name: /Siguiente/ }))
     expect(listarNotificaciones).toHaveBeenLastCalledWith({
       pagina: 2,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       soloNoLeidas: true,
     })
-    expect(await screen.findByText(/Página 2 de 2/)).toBeInTheDocument()
+    expect(await screen.findByText(/Página 2 de 3/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Anterior/ }))
     expect(listarNotificaciones).toHaveBeenLastCalledWith({
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       soloNoLeidas: true,
     })
 
@@ -130,7 +130,7 @@ describe('NotificationsPage', () => {
     listarNotificaciones.mockResolvedValue({
       elementos: [notificacion],
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       total: 1,
       noLeidas: 1,
     })
@@ -153,7 +153,7 @@ describe('NotificationsPage', () => {
     listarNotificaciones.mockResolvedValue({
       elementos: [asignacion],
       pagina: 1,
-      tamanoPagina: 20,
+      tamanoPagina: 15,
       total: 1,
       noLeidas: 0,
     })
@@ -172,3 +172,4 @@ describe('NotificationsPage', () => {
     expect(screen.queryByRole('link', { name: /Ver solicitud/ })).not.toBeInTheDocument()
   })
 })
+

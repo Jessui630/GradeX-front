@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
+import { InstallPwaButton } from '../components/InstallPwa'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 export function LandingPage() {
   return (
@@ -11,6 +13,10 @@ export function LandingPage() {
 
       <header className="public-header landing-header">
         <Brand />
+        <div className="public-actions">
+          <ThemeToggle compact />
+          <InstallPwaButton compact />
+        </div>
       </header>
 
       <main className="landing-main" id="contenido-publico">
