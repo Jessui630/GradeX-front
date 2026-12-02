@@ -43,6 +43,7 @@ describe('RegisterPage', () => {
       nombreCompleto: 'Cuenta de prueba',
       correo: 'cuenta@example.com',
       contrasena: 'Contraseña de prueba 2026',
+      tipoCuenta: 'SOLICITANTE',
     })
     expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
   })

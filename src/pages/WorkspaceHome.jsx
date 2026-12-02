@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { EmptyState, ErrorState, PageLoader } from '../components/PageState'
 import { RequestCard } from '../components/RequestCard'
+import { listarCertificados } from '../features/certificados/certificados.api'
 import { useAuth } from '../features/auth/auth-context'
 import { ROLE, tieneRol } from '../features/auth/roles'
 import { listarSolicitudes } from '../features/solicitudes/solicitudes.api'
@@ -16,6 +17,7 @@ export function WorkspaceHome() {
   const [cargandoSolicitudes, setCargandoSolicitudes] = useState(esSolicitante)
   const [errorSolicitudes, setErrorSolicitudes] = useState(false)
   const [intento, setIntento] = useState(0)
+  const [resumen, setResumen] = useState({ borradores: 0, certificados: 0 })
 
   useEffect(() => {
     let activo = true
@@ -32,6 +34,20 @@ export function WorkspaceHome() {
       })
       .finally(() => {
         if (activo) setCargandoSolicitudes(false)
+      })
+
+    Promise.all([
+      listarSolicitudes({ pagina: 1, tamanoPagina: 1, estado: 'BORRADOR' }),
+      listarCertificados(),
+    ])
+      .then(([borradores, certificados]) => {
+        if (activo) setResumen({
+          borradores: borradores.total ?? 0,
+          certificados: Array.isArray(certificados) ? certificados.length : 0,
+        })
+      })
+      .catch(() => {
+        // El resumen es complementario; no bloquea la vista principal.
       })
 
     return () => {
@@ -89,6 +105,21 @@ export function WorkspaceHome() {
               </span>
               <Icon name="arrow-right" size={18} />
             </Link>
+          </section>
+
+          <section aria-label="Resumen de actividad" className="dashboard-stats">
+            <article className="stat-card">
+              <span className="feature-icon"><Icon name="clipboard" size={20} /></span>
+              <div><strong>{recientes?.total ?? 0}</strong><span>Solicitudes totales</span></div>
+            </article>
+            <article className="stat-card">
+              <span className="feature-icon"><Icon name="edit" size={20} /></span>
+              <div><strong>{resumen.borradores}</strong><span>Borradores</span></div>
+            </article>
+            <article className="stat-card">
+              <span className="feature-icon"><Icon name="certificate" size={20} /></span>
+              <div><strong>{resumen.certificados}</strong><span>Certificados</span></div>
+            </article>
           </section>
 
           <section aria-labelledby="recientes-titulo" className="section-block">

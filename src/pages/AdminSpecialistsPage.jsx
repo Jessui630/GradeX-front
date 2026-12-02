@@ -208,7 +208,7 @@ export function AdminSpecialistsPage() {
 
   function nombreCategoria(idCategoria) {
     return categorias.find((categoria) => categoria.idCategoria === idCategoria)?.nombre
-      ?? `Categoría ${idCategoria}`
+      ?? 'Categoría no disponible'
   }
 
   if (cargando) return <PageLoader label="Cargando especialistas…" />
@@ -396,7 +396,7 @@ export function AdminSpecialistsPage() {
                     <span>
                       {especialidad.categoria ?? nombreCategoria(especialidad.idCategoria)}
                       {especialidad.idMarca
-                        ? ` · ${especialidad.marca ?? `marca ${especialidad.idMarca}`}`
+                        ? ` · ${especialidad.marca ?? 'Marca no disponible'}`
                         : ' · todas las marcas'}
                       {' · '}{especialidad.nivel}
                     </span>

@@ -4,11 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#5b2ca0" />
+    <meta name="theme-color" content="#6336d8" />
     <meta
       name="description"
-      content="GradeX: evaluación profesional de originalidad de productos con especialistas y certificados verificables."
+      content="GradeX: evaluación profesional de originalidad de productos con especialistas acreditados y certificados verificables."
     />
+    <link rel="apple-touch-icon" href="/pwa-192x192.png" />
+    <script>
+      (function () {
+        try {
+          var guardado = localStorage.getItem('gradex-theme');
+          var tema = guardado === 'light' || guardado === 'dark'
+            ? guardado
+            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.dataset.theme = tema;
+          document.documentElement.style.colorScheme = tema;
+        } catch (e) {}
+      })();
+    </script>
     <title>GradeX · Evaluación profesional de originalidad</title>
   </head>
   <body>

@@ -126,12 +126,12 @@ export async function apiUpload(path, formData, { signal } = {}) {
   return data
 }
 
-export async function apiBlob(path, { signal } = {}) {
+export async function apiBlob(path, { signal, accept = 'image/*' } = {}) {
   let response
   try {
     response = await fetch(`${env.apiUrl}${path}`, {
       credentials: 'include',
-      headers: { Accept: 'image/*' },
+      headers: { Accept: accept },
       signal,
     })
   } catch (error) {
