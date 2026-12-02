@@ -171,7 +171,7 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Pantalla de acceso')).toBeInTheDocument()
   })
 
-  it('expone tema, instalación y cierre de sesión desde el perfil', async () => {
+  it('expone instalación y cierre de sesión desde el perfil', async () => {
     const user = userEvent.setup()
     const cerrarSesion = vi.fn().mockResolvedValue(undefined)
     renderWithAuth(<RutasPerfil />, {
@@ -181,8 +181,6 @@ describe('ProfilePage', () => {
     })
 
     await screen.findByRole('heading', { name: 'Perfil' })
-    expect(screen.getByRole('button', { name: /Activar modo (claro|oscuro)/ }))
-      .toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Instalar GradeX/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(cerrarSesion).toHaveBeenCalledTimes(1)

@@ -76,7 +76,7 @@ La navegación del solicitante se limita a Resumen, Nueva evaluación, Mis solic
 
 - Desde 961 px se conserva el menú lateral de escritorio. Instalar y cambiar tema comparten fila; el perfil queda debajo.
 - Hasta 960 px la navegación principal se convierte en una barra inferior fija solo de iconos, con `aria-label`, `aria-current`, foco visible y `env(safe-area-inset-bottom)`. Las opciones se calculan por rol y un especialista pendiente no ve accesos operativos.
-- Tema, instalación PWA y cierre de sesión siguen disponibles en el encabezado compacto y en `/app/perfil`.
+- Tema, instalación PWA y cierre de sesión siguen disponibles en el encabezado compacto y en `/app/perfil`; el tema se controla desde el encabezado/sidebar y la instalación y el cierre de sesión desde el perfil.
 - La paginación usa flechas compactas con `aria-label="Anterior"` y `aria-label="Siguiente"`; el indicador de página y total permanece visible.
 - Los nombres de evidencia y documentos se truncan visualmente, conservan el nombre original completo en `title` y nunca deben provocar scroll horizontal. No se altera el nombre almacenado.
 
