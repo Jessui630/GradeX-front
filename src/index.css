@@ -4195,3 +4195,40 @@ body::before {
     grid-template-columns: 1fr;
   }
 }
+
+.admin-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.admin-filter input {
+  min-width: 0;
+  flex: 1;
+  padding: 4px 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  outline: 0;
+}
+.admin-filter span {
+  color: var(--muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+.admin-list-scroll {
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.pagination-compact {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.pagination-compact span {
+  font-size: 0.76rem;
+}
