@@ -26,6 +26,9 @@ describe('RegisterPage', () => {
     expect(await screen.findByText('Escribe tu nombre completo.')).toBeInTheDocument()
     expect(screen.getByText('Escribe tu correo electrónico.')).toBeInTheDocument()
     expect(screen.getByText('Escribe una contraseña.')).toBeInTheDocument()
+    expect(screen.queryByText(/Elige cómo quieres usar GradeX/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Quiero solicitar evaluaciones/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Quiero evaluar productos/)).not.toBeInTheDocument()
   })
 
   it('registra la cuenta y vuelve al acceso', async () => {

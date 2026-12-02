@@ -80,8 +80,11 @@ IF NOT EXISTS (SELECT 1 FROM dbo.UsuarioRol WHERE IdUsuario = @idUsuario AND IdR
     INSERT INTO dbo.UsuarioRol (IdUsuario, IdRol, FechaAsignacion)
     VALUES (@idUsuario, @idRol, SYSUTCDATETIME());
 IF NOT EXISTS (SELECT 1 FROM dbo.Especialista WHERE IdUsuario = @idUsuario)
-    INSERT INTO dbo.Especialista (IdUsuario, AniosExperiencia, Estado, FechaAlta)
-    VALUES (@idUsuario, 5, N'ACTIVO', SYSUTCDATETIME());
+    INSERT INTO dbo.Especialista (IdUsuario, AniosExperiencia, Estado, EstadoAcreditacion, FechaAlta)
+    VALUES (@idUsuario, 5, N'ACTIVO', N'ACREDITADO', SYSUTCDATETIME());
+UPDATE dbo.Especialista
+SET Estado = N'ACTIVO', EstadoAcreditacion = N'ACREDITADO'
+WHERE IdUsuario = @idUsuario;
 DECLARE @idEspecialista int = (SELECT IdEspecialista FROM dbo.Especialista WHERE IdUsuario = @idUsuario);
 IF NOT EXISTS (
     SELECT 1 FROM dbo.EspecialidadEspecialista

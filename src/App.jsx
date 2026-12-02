@@ -14,11 +14,9 @@ import { NewEvaluationPage } from './pages/NewEvaluationPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { OfflinePage } from './pages/OfflinePage'
-import { PasswordRecoveryPage } from './pages/PasswordRecoveryPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { RequestDetailRoute } from './pages/RequestDetailPage'
-import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SpecialistAccreditationPage } from './pages/SpecialistAccreditationPage'
 import { SpecialistEvaluationPage } from './pages/SpecialistEvaluationPage'
 import { SpecialistHomePage } from './pages/SpecialistHomePage'
@@ -34,8 +32,6 @@ function App() {
       <Route element={<LandingPage />} path="/" />
       <Route element={<LoginPage />} path="/login" />
       <Route element={<RegisterPage />} path="/registro" />
-      <Route element={<PasswordRecoveryPage />} path="/recuperar" />
-      <Route element={<ResetPasswordPage />} path="/restablecer" />
       <Route element={<OfflinePage />} path="/offline" />
       <Route element={<VerifyCertificatePage />} path="/verificar" />
       <Route element={<VerifyCertificatePage />} path="/verificar/:token" />

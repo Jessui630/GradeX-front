@@ -23,14 +23,12 @@ const TIPOS_CUENTA = [
   {
     id: 'SOLICITANTE',
     titulo: 'Soy solicitante',
-    descripcion: 'Quiero solicitar evaluaciones de productos y obtener certificados de calidad.',
-    icon: 'box',
+    icon: 'package-search',
   },
   {
     id: 'ESPECIALISTA',
     titulo: 'Soy especialista',
-    descripcion: 'Quiero evaluar productos y emitir dictámenes dentro de mis áreas de conocimiento.',
-    icon: 'shield',
+    icon: 'clipboard-check',
   },
 ]
 
@@ -139,7 +137,6 @@ export function RegisterPage() {
           <div className="auth-card-header">
             <span className="eyebrow">Cuenta</span>
             <h2>Crear cuenta</h2>
-            <p>Elige cómo quieres usar GradeX. El registro público nunca crea administradores.</p>
           </div>
 
           {errorGeneral ? (
@@ -165,19 +162,11 @@ export function RegisterPage() {
                 <span className="feature-icon"><Icon name={tipo.icon} size={21} /></span>
                 <span>
                   <strong>{tipo.titulo}</strong>
-                  <small>{tipo.descripcion}</small>
                 </span>
                 {tipoCuenta === tipo.id ? <Icon name="check" size={18} /> : null}
               </button>
             ))}
           </div>
-
-          {esEspecialista ? (
-            <div className="alert alert-info">
-              <Icon name="info" size={18} />
-              Tu cuenta de especialista quedará pendiente de acreditación. Podrás completar tu perfil y adjuntar documentos; no recibirás evaluaciones hasta que un administrador apruebe tu solicitud.
-            </div>
-          ) : null}
 
           <form className="auth-form" noValidate onSubmit={enviar}>
             <TextField
