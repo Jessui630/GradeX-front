@@ -12,6 +12,18 @@ import {
 import { formatearFecha } from '../features/solicitudes/solicitudFormato'
 import { mensajeDeError } from '../lib/errors'
 
+const ICONOS_NOTIFICACION = {
+  CAMBIO_ESTADO: 'clipboard-check',
+  SOLICITUD_EVIDENCIA: 'search-check',
+  EVIDENCIA_RECIBIDA: 'folder-check',
+  CERTIFICADO_EMITIDO: 'award',
+  ACREDITACION: 'badge-check',
+}
+
+function iconoNotificacion(tipoCodigo) {
+  return ICONOS_NOTIFICACION[tipoCodigo] ?? 'bell'
+}
+
 export function NotificationsPage() {
   const { usuario } = useAuth()
   const [soloNoLeidas, setSoloNoLeidas] = useState(false)
@@ -150,8 +162,8 @@ export function NotificationsPage() {
                   className={`notification-item${notificacion.leida ? '' : ' is-unread'}`}
                   key={notificacion.idNotificacion}
                 >
-                  <span className="notification-icon">
-                    <Icon name="bell" size={18} />
+                  <span className={`notification-icon notification-icon-${notificacion.tipoCodigo}`}>
+                    <Icon name={iconoNotificacion(notificacion.tipoCodigo)} size={18} />
                   </span>
                   <div>
                     <strong>{notificacion.titulo}</strong>

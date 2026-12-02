@@ -49,7 +49,7 @@ export function MyRequestsPage() {
           <p>Consulta el estado de tus evaluaciones.</p>
         </div>
         <Link className="button button-primary" to="/app/evaluaciones/nueva">
-          <Icon name="spark" size={18} /> Nueva evaluación
+          <Icon name="file-plus" size={18} /> Nueva evaluación
         </Link>
       </header>
 
@@ -127,3 +127,4 @@ export function MyRequestsPage() {
     </div>
   )
 }
+

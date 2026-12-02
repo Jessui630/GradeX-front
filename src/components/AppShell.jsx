@@ -18,25 +18,25 @@ export function AppShell() {
   const [errorNavegacion, setErrorNavegacion] = useState('')
   const logoutEnCursoRef = useRef(false)
 
-  const enlaces = [{ to: '/app', label: 'Resumen', icon: 'home', end: true }]
+  const enlaces = [{ to: '/app', label: 'Resumen', icon: 'layout-dashboard', end: true }]
 
   if (tieneRol(usuario, ROLE.SOLICITANTE)) {
     enlaces.push({
       to: '/app/evaluaciones/nueva',
       label: 'Nueva evaluación',
-      icon: 'spark',
+      icon: 'file-plus',
     })
-    enlaces.push({ to: '/app/solicitudes', label: 'Mis solicitudes', icon: 'clipboard' })
-    enlaces.push({ to: '/app/certificados', label: 'Mis certificados', icon: 'certificate' })
+    enlaces.push({ to: '/app/solicitudes', label: 'Mis solicitudes', icon: 'clipboard-list' })
+    enlaces.push({ to: '/app/certificados', label: 'Mis certificados', icon: 'award' })
   }
   if (tieneRol(usuario, ROLE.ESPECIALISTA)) {
-    enlaces.push({ to: '/app/especialista', label: 'Asignaciones', icon: 'clipboard' })
-    enlaces.push({ to: '/app/especialista/acreditacion', label: 'Mi acreditación', icon: 'shield' })
+    enlaces.push({ to: '/app/especialista', label: 'Asignaciones', icon: 'clipboard-list' })
+    enlaces.push({ to: '/app/especialista/acreditacion', label: 'Mi acreditación', icon: 'badge-check' })
   }
   if (tieneRol(usuario, ROLE.ADMINISTRADOR)) {
-    enlaces.push({ to: '/app/administracion', label: 'Administración', icon: 'settings' })
+    enlaces.push({ to: '/app/administracion', label: 'Administración', icon: 'shield-check' })
   }
-  enlaces.push({ to: '/app/perfil', label: 'Perfil', icon: 'user' })
+  enlaces.push({ to: '/app/perfil', label: 'Perfil', icon: 'user-round' })
 
   async function salir() {
     if (logoutEnCursoRef.current) return
@@ -113,7 +113,7 @@ export function AppShell() {
               onClick={salir}
               type="button"
             >
-              <Icon name="logout" size={18} />
+              <Icon name="log-out" size={18} />
               {saliendo ? 'Saliendo…' : 'Cerrar sesión'}
             </button>
           </div>
@@ -151,3 +151,4 @@ export function AppShell() {
     </div>
   )
 }
+

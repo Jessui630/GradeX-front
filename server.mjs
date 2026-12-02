@@ -272,7 +272,7 @@ function proxy(request, response) {
       method: request.method,
       path: requestPath,
       headers,
-      timeout: 60_000,
+      timeout: 90_000,
     },
     (upstreamResponse) => {
       const responseHeaders = withoutHopByHopHeaders(upstreamResponse)

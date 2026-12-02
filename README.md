@@ -63,6 +63,15 @@ npm run test:e2e
 
 La navegación del solicitante se limita a Resumen, Nueva evaluación, Mis solicitudes, Perfil y Cerrar sesión. Los roles sin módulos implementados solo ven Resumen, Perfil y Cerrar sesión.
 
+## Sesión, reapertura y cookies
+
+- La sesión viaja únicamente en una cookie `HttpOnly`, `Secure` en producción, `SameSite=Strict` y con CSRF por cabecera. No se guardan JWT ni tokens de sesión en `localStorage` o `sessionStorage`.
+- Recargar la página, navegar dentro de la aplicación y abrir otra pestaña del mismo contexto conservan la sesión. Varias pestañas comparten la misma cookie y el servidor mantiene una sola sesión revocable.
+- La cookie de sesión se emite sin `Expires` ni `Max-Age`: es una cookie de contexto. Al cerrar el navegador y abrir un contexto nuevo, el navegador debe descartarla y GradeX vuelve a exigir autenticación. El servidor además vence la sesión según `Sesion:DuracionMinutos`.
+- Cerrar sesión elimina la sesión en el servidor y borra la cookie. Las demás pestañas pierden acceso en la siguiente llamada al API. No se usa `beforeunload` ni `sendBeacon` para cerrar sesión.
+- Limitaciones inevitables del navegador: la restauración de pestañas, la reapertura de una PWA instalada y algunos modos de suspensión pueden conservar cookies de contexto; en esos casos la sesión sigue siendo válida hasta el vencimiento del servidor o hasta cerrar sesión. GradeX no puede forzar el borrado de cookies de un contexto que el sistema operativo mantiene vivo.
+- No existe recuperación de contraseña por correo. El cambio de contraseña se realiza únicamente desde `/app/perfil` con la sesión autenticada.
+
 ## Servidor de producción Node 24
 
 `server.mjs` sirve `dist` con fallback SPA, tipos MIME correctos, caché para assets y cabeceras de seguridad. También actúa como proxy same-origin de `/api` hacia `BACKEND_ORIGIN` (por defecto, el App Service verificado `https://gradex-api-bxbrgzbvf8bxa6h8.westus-01.azurewebsites.net`). La conexión saliente se construye únicamente con el protocolo, hostname y puerto validados de `BACKEND_ORIGIN`; la solicitud del cliente solo aporta método, ruta API, query string, cuerpo y cabeceras legítimas. El proxy rechaza destinos absolutos, protocol-relative, rutas fuera de `/api`, separadores codificados y no sigue redirecciones. Elimina los encabezados hop-by-hop conocidos y los declarados dinámicamente en `Connection`, tanto en solicitudes como en respuestas; los campos críticos declarados hop-by-hop no se conservan. Regenera `X-Forwarded-For` y `X-Forwarded-Proto`, y no propaga `X-Forwarded-Host` porque GradeX-back no lo consume. Las query strings codificadas se conservan; el backslash literal se rechaza por política. `BACKEND_ORIGIN` debe usar HTTPS fuera de loopback. HTTP solo se admite en loopback con `NODE_ENV=development` o `NODE_ENV=test`; producción, un entorno desconocido o la ausencia de `NODE_ENV` rechazan HTTP, incluso en loopback. Esto evita exponer una URL de API distinta en el navegador y mantiene cookies/CSRF en el mismo origen.
@@ -106,7 +115,7 @@ La configuración actual del environment y de las ramas debe revisarse en GitHub
 
 ## Integración con el API
 
-- `POST /api/cuentas`: registro exclusivo de solicitantes.
+- `POST /api/cuentas`: registro público de solicitantes y especialistas; nunca crea administradores.
 - `GET /api/sesiones/csrf`: prepara el token CSRF de la solicitud.
 - `POST /api/sesiones`: inicia sesión y establece la cookie HttpOnly.
 - `GET /api/sesiones/actual`: consulta la sesión y los roles confirmados.
