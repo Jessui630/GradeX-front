@@ -16,7 +16,7 @@ export default defineConfig({
       },
       manifest: {
         id: '/',
-        name: 'GradeX · Evaluación profesional de originalidad',
+        name: 'GradeX',
         short_name: 'GradeX',
         description: 'Evalúa productos, consulta dictámenes y verifica certificados con especialistas acreditados.',
         theme_color: '#6336d8',
