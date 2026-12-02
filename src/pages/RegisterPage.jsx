@@ -4,6 +4,7 @@ import { Brand } from '../components/Brand'
 import { Icon } from '../components/Icon'
 import { PasswordField } from '../components/PasswordField'
 import { TextField } from '../components/TextField'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../features/auth/auth-context'
 import {
   LONGITUD_MINIMA_CONTRASENA,
@@ -18,9 +19,25 @@ const formularioInicial = {
   confirmacion: '',
 }
 
+const TIPOS_CUENTA = [
+  {
+    id: 'SOLICITANTE',
+    titulo: 'Soy solicitante',
+    descripcion: 'Quiero solicitar evaluaciones de productos y obtener certificados de calidad.',
+    icon: 'box',
+  },
+  {
+    id: 'ESPECIALISTA',
+    titulo: 'Soy especialista',
+    descripcion: 'Quiero evaluar productos y emitir dictámenes dentro de mis áreas de conocimiento.',
+    icon: 'shield',
+  },
+]
+
 export function RegisterPage() {
   const { usuario, cargando, registrar } = useAuth()
   const navigate = useNavigate()
+  const [tipoCuenta, setTipoCuenta] = useState('SOLICITANTE')
   const [formulario, setFormulario] = useState(formularioInicial)
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState('')
@@ -32,7 +49,7 @@ export function RegisterPage() {
     return (
       <div className="page-loader" role="status">
         <span className="spinner" />
-        <span>Comprobando tu sesión…</span>
+        <span>Comprobando tu sesión.</span>
       </div>
     )
   }
@@ -63,13 +80,18 @@ export function RegisterPage() {
         nombreCompleto: formulario.nombreCompleto.trim(),
         correo: formulario.correo.trim(),
         contrasena: formulario.contrasena,
+        tipoCuenta,
       })
       registrado = true
       setRegistroConfirmado(true)
       try {
         await navigate('/login', {
           replace: true,
-          state: { registrado: true, correo: formulario.correo.trim() },
+          state: {
+            registrado: true,
+            correo: formulario.correo.trim(),
+            tipoCuenta,
+          },
         })
       } catch {
         setErrorGeneral(
@@ -88,15 +110,27 @@ export function RegisterPage() {
     }
   }
 
+  const esEspecialista = tipoCuenta === 'ESPECIALISTA'
+
   return (
     <div className="auth-shell auth-shell-register">
-      <aside className="auth-aside">
+      <div className="auth-theme"><ThemeToggle compact /></div>
+      <aside className="auth-aside auth-aside-register">
         <Brand light to="/" />
         <div className="auth-aside-copy">
-          <p className="eyebrow eyebrow-light">Registro de solicitante</p>
-          <h1>Crea tu cuenta y empieza a evaluar.</h1>
-          <p>Registra productos y solicita una evaluación.</p>
+          <p className="eyebrow eyebrow-light">Únete a GradeX</p>
+          <h1>{esEspecialista ? 'Comparte tu experiencia. Evalúa con criterio.' : 'Evalúa lo que importa. Certifica con confianza.'}</h1>
+          <p>
+            {esEspecialista
+              ? 'Crea tu perfil profesional y solicita acreditación documental para evaluar productos.'
+              : 'Registra tus productos, adjunta evidencia y recibe un certificado verificable.'}
+          </p>
         </div>
+        <ul className="auth-points">
+          <li><Icon name="check" size={17} /> Proceso claro y trazable</li>
+          <li><Icon name="shield" size={17} /> Documentos y datos protegidos</li>
+          <li><Icon name="certificate" size={17} /> Certificados verificables</li>
+        </ul>
         <p className="aside-footnote">GradeX · Evaluación de originalidad</p>
       </aside>
 
@@ -105,13 +139,43 @@ export function RegisterPage() {
           <div className="auth-card-header">
             <span className="eyebrow">Cuenta</span>
             <h2>Crear cuenta</h2>
-            <p>Completa tus datos.</p>
+            <p>Elige cómo quieres usar GradeX. El registro público nunca crea administradores.</p>
           </div>
 
           {errorGeneral ? (
             <div className="alert alert-error" role="alert">
               <Icon name="alert" size={18} />
               {errorGeneral}
+            </div>
+          ) : null}
+
+          <div aria-label="Tipo de cuenta" className="account-type-grid" role="radiogroup">
+            {TIPOS_CUENTA.map((tipo) => (
+              <button
+                aria-checked={tipoCuenta === tipo.id}
+                className={`account-type${tipoCuenta === tipo.id ? ' is-selected' : ''}`}
+                key={tipo.id}
+                onClick={() => {
+                  setTipoCuenta(tipo.id)
+                  setErrorGeneral('')
+                }}
+                role="radio"
+                type="button"
+              >
+                <span className="feature-icon"><Icon name={tipo.icon} size={21} /></span>
+                <span>
+                  <strong>{tipo.titulo}</strong>
+                  <small>{tipo.descripcion}</small>
+                </span>
+                {tipoCuenta === tipo.id ? <Icon name="check" size={18} /> : null}
+              </button>
+            ))}
+          </div>
+
+          {esEspecialista ? (
+            <div className="alert alert-info">
+              <Icon name="info" size={18} />
+              Tu cuenta de especialista quedará pendiente de acreditación. Podrás completar tu perfil y adjuntar documentos; no recibirás evaluaciones hasta que un administrador apruebe tu solicitud.
             </div>
           ) : null}
 
@@ -162,18 +226,14 @@ export function RegisterPage() {
             </div>
 
             <button
-              className="button button-primary button-block"
+              className="button button-primary button-block button-large"
               disabled={enviando || registroConfirmado}
               type="submit"
             >
               {enviando ? (
-                <>
-                  <span className="spinner spinner-small" /> Creando cuenta…
-                </>
+                <><span className="spinner spinner-small" /> Creando cuenta.</>
               ) : (
-                <>
-                  Crear cuenta <Icon name="arrow-right" size={18} />
-                </>
+                <>Crear cuenta <Icon name="arrow-right" size={18} /></>
               )}
             </button>
           </form>

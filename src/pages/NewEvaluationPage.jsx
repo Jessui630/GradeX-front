@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EvidencePreview } from '../components/EvidencePreview'
 import { Icon } from '../components/Icon'
+import { SearchableSelect } from '../components/SearchableSelect'
 import { InlineError, PageLoader } from '../components/PageState'
 import { StatusBadge } from '../components/StatusBadge'
 import { Stepper } from '../components/Stepper'
@@ -615,27 +616,25 @@ export function NewEvaluationPage() {
               )
             })}
 
-            <div className="field">
-              <label htmlFor="idMarca">Marca {camposRequeridos.has('MARCA') ? '*' : ''}</label>
-              <select
-                aria-invalid={Boolean(errores.idMarca)}
-                aria-required={camposRequeridos.has('MARCA')}
-                disabled={Boolean(draft) || marcas.length === 0}
-                id="idMarca"
-                onChange={cambiar('idMarca')}
-                value={formulario.idMarca}
-              >
-                <option value="">Sin marca</option>
-                {marcas.map((marca) => (
-                  <option key={marca.idMarca} value={marca.idMarca}>{marca.nombre}</option>
-                ))}
-              </select>
-              {errores.idMarca ? (
-                <p className="field-error" role="alert">{errores.idMarca}</p>
-              ) : marcas.length === 0 ? (
-                <p className="field-hint">No hay marcas disponibles para esta categoría.</p>
-              ) : null}
-            </div>
+            <SearchableSelect
+              clearLabel="Quitar marca"
+              disabled={Boolean(draft) || marcas.length === 0}
+              emptyMessage="No hay marcas que coincidan con la búsqueda."
+              error={errores.idMarca}
+              hint={marcas.length === 0
+                ? 'No hay marcas disponibles para esta categoría.'
+                : 'Escribe para filtrar entre las marcas compatibles.'}
+              id="idMarca"
+              label="Marca"
+              onChange={(valor) => {
+                setFormulario((actual) => ({ ...actual, idMarca: valor }))
+                setErrores((actual) => ({ ...actual, idMarca: undefined }))
+              }}
+              options={marcas.map((marca) => ({ value: marca.idMarca, label: marca.nombre }))}
+              placeholder="Buscar marca"
+              required={camposRequeridos.has('MARCA')}
+              value={formulario.idMarca}
+            />
 
             <div className="field field-wide">
               <label htmlFor="observaciones">Observaciones</label>

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Icon } from '../components/Icon'
+import { AdminAccreditationsPage } from './AdminAccreditationsPage'
 import { AdminAssignmentsPage } from './AdminAssignmentsPage'
 import { AdminCatalogPage } from './AdminCatalogPage'
 import { AdminSpecialistsPage } from './AdminSpecialistsPage'
 
 const SECCIONES = [
   { id: 'asignaciones', etiqueta: 'Asignaciones', icon: 'clipboard' },
+  { id: 'acreditaciones', etiqueta: 'Acreditaciones', icon: 'shield' },
   { id: 'especialistas', etiqueta: 'Especialistas', icon: 'users' },
   { id: 'catalogo', etiqueta: 'Catálogo', icon: 'box' },
 ]
@@ -38,6 +40,7 @@ export function AdminDashboardPage() {
       </nav>
 
       {seccion === 'asignaciones' ? <AdminAssignmentsPage /> : null}
+      {seccion === 'acreditaciones' ? <AdminAccreditationsPage /> : null}
       {seccion === 'especialistas' ? <AdminSpecialistsPage /> : null}
       {seccion === 'catalogo' ? <AdminCatalogPage /> : null}
     </div>

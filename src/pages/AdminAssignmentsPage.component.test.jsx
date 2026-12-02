@@ -63,7 +63,7 @@ describe('AdminAssignmentsPage', () => {
     listarSolicitudesAsignacion.mockReset().mockResolvedValue({
       elementos: [resumen],
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 1,
     })
     obtenerSolicitudAsignacion.mockReset().mockResolvedValue(detalle)
@@ -99,14 +99,14 @@ describe('AdminAssignmentsPage', () => {
     listarSolicitudesAsignacion.mockResolvedValueOnce({
       elementos: [],
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 0,
     })
     renderWithAuth(<AdminAssignmentsPage />)
     expect(await screen.findByText('Sin solicitudes')).toBeInTheDocument()
     expect(listarSolicitudesAsignacion).toHaveBeenCalledWith({
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       estado: 'PENDIENTE_ASIGNACION',
     })
 
@@ -114,14 +114,14 @@ describe('AdminAssignmentsPage', () => {
     expect(await screen.findAllByText('SOL-5')).not.toHaveLength(0)
     expect(listarSolicitudesAsignacion).toHaveBeenLastCalledWith({
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       estado: 'ASIGNADA',
     })
 
     listarSolicitudesAsignacion.mockImplementation(async ({ pagina: paginaActual }) => ({
       elementos: [resumen],
       pagina: paginaActual,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 16,
     }))
     await user.click(screen.getByRole('button', { name: /Todas/ }))
@@ -129,14 +129,14 @@ describe('AdminAssignmentsPage', () => {
     await user.click(screen.getByRole('button', { name: /Siguiente/ }))
     expect(listarSolicitudesAsignacion).toHaveBeenLastCalledWith({
       pagina: 2,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       estado: undefined,
     })
     expect(screen.getByText(/Página 2 de 2/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Anterior/ }))
     expect(listarSolicitudesAsignacion).toHaveBeenLastCalledWith({
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       estado: undefined,
     })
   })
@@ -152,7 +152,7 @@ describe('AdminAssignmentsPage', () => {
     listarSolicitudesAsignacion.mockResolvedValue({
       elementos: [resumen],
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 1,
     })
     obtenerSolicitudAsignacion.mockRejectedValueOnce(
@@ -206,7 +206,7 @@ describe('AdminAssignmentsPage', () => {
     listarSolicitudesAsignacion.mockResolvedValue({
       elementos: [resumen, segunda],
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 2,
     })
     const pendiente = {
@@ -258,7 +258,7 @@ describe('AdminAssignmentsPage', () => {
     listarSolicitudesAsignacion.mockResolvedValue({
       elementos: [{ ...resumen, marca: null }],
       pagina: 1,
-      tamanoPagina: 8,
+      tamanoPagina: 10,
       total: 1,
     })
     obtenerSolicitudAsignacion.mockResolvedValue({
@@ -281,3 +281,4 @@ describe('AdminAssignmentsPage', () => {
     expect(screen.getByText(/0 asignaciones activas/)).toBeInTheDocument()
     expect(screen.getByText(/coincide marca/)).toBeInTheDocument()
   })
+
